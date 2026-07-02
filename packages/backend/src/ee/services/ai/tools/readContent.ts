@@ -1,7 +1,7 @@
 import { readContentToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type { ReadContentFn } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {

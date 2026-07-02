@@ -1,13 +1,13 @@
 import { discoverFieldsToolDefinition, Explore } from '@lightdash/common';
 import {
     readUIMessageStream,
-    tool,
     type CallSettings,
     type LanguageModel,
     type UIMessage,
 } from 'ai';
 import type { AiAgentArgs } from '../../types/aiAgent';
 import { toModelOutput } from '../../utils/toModelOutput';
+import { tool } from '../../utils/tool';
 import { toolErrorHandler } from '../../utils/toolErrorHandler';
 import { xmlBuilder } from '../../xmlBuilder';
 import {

@@ -11,7 +11,6 @@ import {
     ToolRunMetricQueryArgsTransformed,
     toolRunMetricQueryOutputSchema,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import { stringify } from 'csv-stringify/sync';
 import { CsvService } from '../../../../services/CsvService/CsvService';
 import { NO_RESULTS_RETRY_PROMPT } from '../prompts/noResultsRetry';
@@ -20,6 +19,7 @@ import { AgentContext } from '../utils/AgentContext';
 import { populateCustomMetricsSQL } from '../utils/populateCustomMetricsSQL';
 import { serializeData } from '../utils/serializeData';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import {
     validateCustomMetricsDefinition,

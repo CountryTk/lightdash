@@ -6,7 +6,6 @@ import {
     type Filters,
     type ParametersValuesMap,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import { NO_RESULTS_RETRY_PROMPT } from '../prompts/noResultsRetry';
 import type {
     GetSavedChartFn,
@@ -18,6 +17,7 @@ import type {
 import { convertQueryResultsToCsv } from '../utils/convertQueryResultsToCsv';
 import { serializeData } from '../utils/serializeData';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { buildSavedChartHeader } from './runSavedChart';
 

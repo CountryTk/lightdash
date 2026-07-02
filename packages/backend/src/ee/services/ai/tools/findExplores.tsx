@@ -1,10 +1,10 @@
 import { findExploresToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type {
     FindExploresFn,
     UpdateProgressFn,
 } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { truncate } from '../utils/truncation';
 import { formatToolJsonOutput } from './toolOutputFormat';

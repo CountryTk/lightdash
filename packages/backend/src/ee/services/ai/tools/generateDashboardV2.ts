@@ -3,13 +3,13 @@ import {
     toolDashboardV2ArgsSchemaTransformed,
     type ToolDashboardV2ArgsTransformed,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import type {
     CreateOrUpdateArtifactFn,
     GetPromptFn,
 } from '../types/aiAgentDependencies';
 import { AgentContext } from '../utils/AgentContext';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { validateRunQueryTool } from './runQuery';
 

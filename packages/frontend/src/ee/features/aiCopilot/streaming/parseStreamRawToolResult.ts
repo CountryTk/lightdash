@@ -1,8 +1,8 @@
 import {
     agentToolDefinitionsByName,
     isAiAgentMcpToolName,
-    type ToolDefinition,
     type ToolName,
+    type ToolOutput,
 } from '@lightdash/common';
 import { type z } from 'zod';
 
@@ -12,28 +12,15 @@ type McpStreamToolName = `mcp_${string}`;
 type ToolArgs<TName extends ToolName> = z.infer<
     (typeof agentToolDefinitionsByName)[TName]['inputSchema']
 >;
-type ToolOutputSchema<TName extends ToolName> =
-    (typeof agentToolDefinitionsByName)[TName] extends ToolDefinition<
-        string,
-        z.ZodObject<z.ZodRawShape>,
-        z.ZodTypeAny,
-        infer TOutputSchema
-    >
-        ? TOutputSchema
-        : never;
-type ToolResult<TName extends ParsedToolName> = z.infer<
-    NonNullable<ToolOutputSchema<TName>>
->;
+type ToolResult = ToolOutput;
 
-export type AiAgentToolOutput = {
-    [K in ParsedToolName]: ToolResult<K>;
-}[ParsedToolName];
+export type AiAgentToolOutput = ToolOutput;
 
 type BuiltInToolCall = {
     [K in ParsedToolName]: {
         toolName: K;
         toolArgs: ToolArgs<K>;
-        toolResult?: ToolResult<K> | null;
+        toolResult?: ToolResult | null;
         isPreliminary?: boolean;
     };
 }[ParsedToolName];
@@ -42,7 +29,7 @@ type BuiltInToolResult = {
     [K in ParsedToolName]: {
         toolName: K;
         toolArgs: ToolArgs<K>;
-        toolResult: ToolResult<K>;
+        toolResult: ToolResult;
         isPreliminary?: boolean;
     };
 }[ParsedToolName];
@@ -50,7 +37,7 @@ type BuiltInToolResult = {
 type McpToolCall = {
     toolName: McpStreamToolName;
     toolArgs: object;
-    toolResult?: unknown | null;
+    toolResult?: unknown;
     isPreliminary?: boolean;
 };
 

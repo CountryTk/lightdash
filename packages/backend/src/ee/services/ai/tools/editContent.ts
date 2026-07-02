@@ -1,8 +1,8 @@
 import { editContentToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type { EditContentFn } from '../types/aiAgentDependencies';
 import { getContentWarnings } from '../utils/contentWarnings';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {

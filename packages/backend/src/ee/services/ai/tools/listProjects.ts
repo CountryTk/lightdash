@@ -1,6 +1,6 @@
 import { listProjectsToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type { ListProjectsFn } from '../types/aiAgentDependencies';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {

@@ -1,7 +1,7 @@
 import { loadSkillToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import { LoadAgentSkillFn } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 const formatResourceList = (

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
     isSameDashboardRoute,
     isSameLocation,
@@ -5,6 +6,19 @@ import {
 import { type AiAgentToolResult } from '../types';
 
 type LocationLike = Parameters<typeof isSameLocation>[1];
+
+const successfulContentToolOutputSchema = z.object({
+    status: z.literal('success'),
+    type: z.literal('json'),
+    result: z.object({
+        metadata: z.object({
+            status: z.literal('success'),
+            href: z.string(),
+            uuid: z.string(),
+            slug: z.string(),
+        }),
+    }),
+});
 
 const getDashboardNavigationTargetFromContentToolResult = (
     toolResult: AiAgentToolResult,
@@ -24,12 +38,17 @@ const getDashboardNavigationTargetFromContentToolResult = (
         return undefined;
     }
     if (toolResult.toolArgs.type !== 'dashboard') return undefined;
-    if (toolResult.toolResult.metadata.status !== 'success') return undefined;
 
+    const output = successfulContentToolOutputSchema.safeParse(
+        toolResult.toolResult,
+    );
+    if (!output.success) return undefined;
+
+    const { metadata } = output.data.result;
     return {
-        dashboardUrl: toolResult.toolResult.metadata.href,
-        dashboardUuid: toolResult.toolResult.metadata.uuid,
-        dashboardSlug: toolResult.toolResult.metadata.slug,
+        dashboardUrl: metadata.href,
+        dashboardUuid: metadata.uuid,
+        dashboardSlug: metadata.slug,
     };
 };
 

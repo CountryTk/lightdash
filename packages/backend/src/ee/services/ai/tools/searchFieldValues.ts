@@ -2,10 +2,10 @@ import {
     searchFieldValuesToolDefinition,
     toolSearchFieldValuesArgsSchemaTransformed,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import type { SearchFieldValuesFn } from '../types/aiAgentDependencies';
 import { serializeData } from '../utils/serializeData';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {

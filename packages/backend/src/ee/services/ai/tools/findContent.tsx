@@ -6,7 +6,6 @@ import {
     isSavedChartSearchResult,
     isSqlChartSearchResult,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import moment from 'moment';
 import type {
     FindContentChartResult,
@@ -17,6 +16,7 @@ import type {
     FindContentSpaceResult,
 } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { DASHBOARD_CHARTS_PREVIEW_COUNT, truncate } from '../utils/truncation';
 import { xmlBuilder } from '../xmlBuilder';

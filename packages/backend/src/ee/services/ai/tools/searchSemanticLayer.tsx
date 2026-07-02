@@ -1,10 +1,10 @@
 import { searchSemanticLayerToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type {
     SearchSemanticLayerFn,
     UpdateProgressFn,
 } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { truncate } from '../utils/truncation';
 import { xmlBuilder } from '../xmlBuilder';

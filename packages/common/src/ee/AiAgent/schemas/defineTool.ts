@@ -1,5 +1,4 @@
 import { type Schema } from 'ai';
-import snakeCase from 'lodash/snakeCase';
 import { type z } from 'zod';
 import assertUnreachable from '../../../utils/assertUnreachable';
 import { createAgentInputSchema } from './agentInputSchema';
@@ -38,11 +37,13 @@ export type ToolJsonValue =
     | ToolJsonValue[]
     | { [key: string]: ToolJsonValue };
 
-export type ToolOutput =
+export type ToolOutputItem =
     | { status: 'success'; type: 'json'; result: ToolJsonValue }
     | { status: 'success'; type: 'csv'; result: string }
     | { status: 'success'; type: 'string'; result: string }
     | { status: 'error'; error: string };
+
+export type ToolOutput = ToolOutputItem | ToolOutputItem[];
 
 export type StandardAgentToolOutput = ToolOutput;
 
@@ -51,15 +52,15 @@ export type ToolMeta = Record<string, unknown>;
 export type ToolInputSchema = z.ZodObject<z.ZodRawShape>;
 export type ToolTransformedInputSchema<
     TInput extends ToolInputSchema = ToolInputSchema,
-> = z.ZodType<unknown, z.ZodTypeDef, z.input<TInput>>;
+> = z.ZodType<unknown> & { readonly __inputSchema?: TInput };
 export type ToolOutputSchema = z.ZodType<ToolOutput>;
 
-export type AgentToolConfig<TOutputSchema extends ToolOutputSchema> = {
-    toModelOutput: AgentToModelOutput<z.infer<TOutputSchema>>;
+export type AgentToolConfig = {
+    toModelOutput: AgentToModelOutput<ToolOutput>;
 };
 
-export type McpToolConfig = {
-    name?: string;
+export type McpToolConfig<TMcpName extends string = string> = {
+    name: TMcpName;
     annotations: McpToolAnnotations;
 };
 
@@ -100,15 +101,16 @@ export type AgentToolView<
     TOutputSchema extends ToolOutputSchema,
 > = AgentToolViewBase<TName, TInput> & {
     outputSchema: TOutputSchema;
-    toModelOutput: AgentToModelOutput<z.infer<TOutputSchema>>;
+    toModelOutput: AgentToModelOutput<ToolOutput>;
 };
 
 type McpToolViewBase<
     TName extends string,
     TInput extends ToolInputSchema,
     TStructuredContent,
+    TMcpName extends string,
 > = {
-    name: string;
+    name: TMcpName;
     canonicalName: TName;
     title: string;
     description: string;
@@ -122,55 +124,75 @@ export type McpToolView<
     TName extends string,
     TInput extends ToolInputSchema,
     TOutputSchema extends ToolOutputSchema,
-> = McpToolViewBase<TName, TInput, z.infer<TOutputSchema>> & {
+    TMcpName extends string = string,
+> = McpToolViewBase<TName, TInput, z.infer<TOutputSchema>, TMcpName> & {
     outputSchema: TOutputSchema;
 };
 
-export type AgentOnlyAvailability<TOutputSchema extends ToolOutputSchema> = {
+export type AgentOnlyAvailability = {
     runtime: 'agent';
-    agent: AgentToolConfig<TOutputSchema>;
+    agent: AgentToolConfig;
 };
 
-export type McpOnlyAvailability = {
+export type McpOnlyAvailability<TMcpName extends string = string> = {
     runtime: 'mcp';
-    mcp: McpToolConfig;
+    mcp: McpToolConfig<TMcpName>;
 };
 
-export type AgentAndMcpAvailability<TOutputSchema extends ToolOutputSchema> = {
+export type AgentAndMcpAvailability<TMcpName extends string = string> = {
     runtime: 'both';
-    agent: AgentToolConfig<TOutputSchema>;
-    mcp: McpToolConfig;
+    agent: AgentToolConfig;
+    mcp: McpToolConfig<TMcpName>;
 };
 
-export type ToolAvailability<TOutputSchema extends ToolOutputSchema> =
-    | AgentOnlyAvailability<TOutputSchema>
+export type ToolAvailability =
+    | AgentOnlyAvailability
     | McpOnlyAvailability
-    | AgentAndMcpAvailability<TOutputSchema>;
+    | AgentAndMcpAvailability;
+
+type McpNameForAvailability<TAvailability extends ToolAvailability> =
+    TAvailability extends
+        | McpOnlyAvailability<infer TMcpName>
+        | AgentAndMcpAvailability<infer TMcpName>
+        ? TMcpName
+        : never;
 
 type ToolDefinitionRuntimeViews<
     TName extends string,
     TInput extends ToolInputSchema,
     TOutputSchema extends ToolOutputSchema,
-    TAvailability extends ToolAvailability<TOutputSchema>,
-> =
-    TAvailability extends AgentOnlyAvailability<TOutputSchema>
-        ? { for(runtime: 'agent'): AgentToolView<TName, TInput, TOutputSchema> }
-        : TAvailability extends McpOnlyAvailability
-          ? { for(runtime: 'mcp'): McpToolView<TName, TInput, TOutputSchema> }
-          : {
-                for(
-                    runtime: 'agent',
-                ): AgentToolView<TName, TInput, TOutputSchema>;
-                for(runtime: 'mcp'): McpToolView<TName, TInput, TOutputSchema>;
-            };
+    TAvailability extends ToolAvailability,
+> = [TAvailability] extends [AgentOnlyAvailability]
+    ? { for(runtime: 'agent'): AgentToolView<TName, TInput, TOutputSchema> }
+    : [TAvailability] extends [McpOnlyAvailability]
+      ? {
+            for(
+                runtime: 'mcp',
+            ): McpToolView<
+                TName,
+                TInput,
+                TOutputSchema,
+                McpNameForAvailability<TAvailability>
+            >;
+        }
+      : {
+            for(runtime: 'agent'): AgentToolView<TName, TInput, TOutputSchema>;
+            for(
+                runtime: 'mcp',
+            ): McpToolView<
+                TName,
+                TInput,
+                TOutputSchema,
+                McpNameForAvailability<TAvailability>
+            >;
+        };
 
 export type ToolDefinition<
     TName extends string,
     TInput extends ToolInputSchema,
     TInputTransformed extends ToolTransformedInputSchema<TInput> = TInput,
     TOutputSchema extends ToolOutputSchema = ToolOutputSchema,
-    TAvailability extends ToolAvailability<TOutputSchema> =
-        ToolAvailability<TOutputSchema>,
+    TAvailability extends ToolAvailability = ToolAvailability,
 > = {
     readonly name: TName;
     readonly title: string;
@@ -182,12 +204,39 @@ export type ToolDefinition<
     readonly description: string;
 } & ToolDefinitionRuntimeViews<TName, TInput, TOutputSchema, TAvailability>;
 
-export type ToolDefinitionInstance = ToolDefinition<
+type AnyToolDefinition<
+    TName extends string,
+    TInput extends ToolInputSchema,
+    TInputTransformed extends ToolTransformedInputSchema<TInput>,
+    TOutputSchema extends ToolOutputSchema,
+> =
+    | ToolDefinition<
+          TName,
+          TInput,
+          TInputTransformed,
+          TOutputSchema,
+          AgentOnlyAvailability
+      >
+    | ToolDefinition<
+          TName,
+          TInput,
+          TInputTransformed,
+          TOutputSchema,
+          McpOnlyAvailability
+      >
+    | ToolDefinition<
+          TName,
+          TInput,
+          TInputTransformed,
+          TOutputSchema,
+          AgentAndMcpAvailability
+      >;
+
+export type ToolDefinitionInstance = AnyToolDefinition<
     string,
     ToolInputSchema,
     ToolTransformedInputSchema<ToolInputSchema>,
-    ToolOutputSchema,
-    ToolAvailability<ToolOutputSchema>
+    ToolOutputSchema
 >;
 
 export type ToolInput<T extends ToolDefinitionInstance> = z.infer<
@@ -203,7 +252,7 @@ export type ToolDefinitionArgs<
     TInput extends ToolInputSchema,
     TInputTransformed extends ToolTransformedInputSchema<TInput>,
     TOutputSchema extends ToolOutputSchema,
-    TAvailability extends ToolAvailability<TOutputSchema>,
+    TAvailability extends ToolAvailability,
 > = {
     name: TName;
     title: string;
@@ -219,7 +268,7 @@ export function defineTool<
     TName extends string,
     TInput extends ToolInputSchema,
     TOutputSchema extends ToolOutputSchema,
-    TAvailability extends ToolAvailability<TOutputSchema>,
+    TAvailability extends ToolAvailability,
 >(
     def: ToolDefinitionArgs<
         TName,
@@ -236,7 +285,7 @@ export function defineTool<
     TInput extends ToolInputSchema,
     TInputTransformed extends ToolTransformedInputSchema<TInput>,
     TOutputSchema extends ToolOutputSchema,
-    TAvailability extends ToolAvailability<TOutputSchema>,
+    TAvailability extends ToolAvailability,
 >(
     def: ToolDefinitionArgs<
         TName,
@@ -264,19 +313,19 @@ export function defineTool<
         TInput,
         ToolTransformedInputSchema<TInput>,
         TOutputSchema,
-        ToolAvailability<TOutputSchema>
+        ToolAvailability
     >,
-): ToolDefinition<
+): AnyToolDefinition<
     TName,
     TInput,
     ToolTransformedInputSchema<TInput>,
     TOutputSchema
 > {
-    const inputSchemaTransformed =
+    const inputSchemaTransformed: ToolTransformedInputSchema<TInput> =
         def.inputSchemaTransformed ?? def.inputSchema;
 
     const buildAgentView = (
-        agentConfig: AgentToolConfig<TOutputSchema>,
+        agentConfig: AgentToolConfig,
     ): AgentToolView<TName, TInput, TOutputSchema> => ({
         name: def.name,
         title: def.title,
@@ -287,27 +336,23 @@ export function defineTool<
         toModelOutput: agentConfig.toModelOutput,
     });
 
-    const buildMcpView = (
-        mcpConfig: McpToolConfig,
-    ): McpToolView<TName, TInput, TOutputSchema> => {
-        const mcpName = mcpConfig.name ?? snakeCase(def.name);
-        return {
-            name: mcpName,
-            canonicalName: def.name,
-            title: def.title,
-            description: resolveDescription(def.description, mcpName),
-            inputSchema: createMcpCompatibleInputSchema(def.inputSchema),
-            annotations: mcpConfig.annotations,
-            outputSchema: def.outputSchema,
-            meta: def.meta,
-            result: createMcpToolResultBuilders<z.infer<TOutputSchema>>(),
-        };
-    };
+    const buildMcpView = <TMcpName extends string>(
+        mcpConfig: McpToolConfig<TMcpName>,
+    ): McpToolView<TName, TInput, TOutputSchema, TMcpName> => ({
+        name: mcpConfig.name,
+        canonicalName: def.name,
+        title: def.title,
+        description: resolveDescription(def.description, mcpConfig.name),
+        inputSchema: createMcpCompatibleInputSchema(def.inputSchema),
+        annotations: mcpConfig.annotations,
+        outputSchema: def.outputSchema,
+        meta: def.meta,
+        result: createMcpToolResultBuilders<z.infer<TOutputSchema>>(),
+    });
 
     const base = {
         name: def.name,
         title: def.title,
-        availability: def.availability,
         inputSchema: def.inputSchema,
         inputSchemaTransformed,
         outputSchema: def.outputSchema,
@@ -317,21 +362,49 @@ export function defineTool<
         },
     };
 
+    const buildBothRuntimeDefinition = <TMcpName extends string>(
+        availability: AgentAndMcpAvailability<TMcpName>,
+    ): ToolDefinition<
+        TName,
+        TInput,
+        ToolTransformedInputSchema<TInput>,
+        TOutputSchema,
+        AgentAndMcpAvailability<TMcpName>
+    > => {
+        const { agent, mcp } = availability;
+
+        function forRuntime(
+            runtime: 'agent',
+        ): AgentToolView<TName, TInput, TOutputSchema>;
+        function forRuntime(
+            runtime: 'mcp',
+        ): McpToolView<TName, TInput, TOutputSchema, TMcpName>;
+        function forRuntime(runtime: ToolRuntime) {
+            switch (runtime) {
+                case 'agent':
+                    return buildAgentView(agent);
+                case 'mcp':
+                    return buildMcpView(mcp);
+                default:
+                    return assertUnreachable(runtime, 'Unknown tool runtime');
+            }
+        }
+
+        return {
+            ...base,
+            availability,
+            for: forRuntime,
+        };
+    };
+
     switch (def.availability.runtime) {
         case 'agent': {
             const { agent } = def.availability;
             return {
                 ...base,
-                for(runtime: 'agent') {
-                    switch (runtime) {
-                        case 'agent':
-                            return buildAgentView(agent);
-                        default:
-                            return assertUnreachable(
-                                runtime,
-                                'Unknown tool runtime',
-                            );
-                    }
+                availability: def.availability,
+                for(_runtime: 'agent') {
+                    return buildAgentView(agent);
                 },
             };
         }
@@ -339,38 +412,14 @@ export function defineTool<
             const { mcp } = def.availability;
             return {
                 ...base,
-                for(runtime: 'mcp') {
-                    switch (runtime) {
-                        case 'mcp':
-                            return buildMcpView(mcp);
-                        default:
-                            return assertUnreachable(
-                                runtime,
-                                'Unknown tool runtime',
-                            );
-                    }
+                availability: def.availability,
+                for(_runtime: 'mcp') {
+                    return buildMcpView(mcp);
                 },
             };
         }
-        case 'both': {
-            const { agent, mcp } = def.availability;
-            return {
-                ...base,
-                for(runtime: ToolRuntime) {
-                    switch (runtime) {
-                        case 'agent':
-                            return buildAgentView(agent);
-                        case 'mcp':
-                            return buildMcpView(mcp);
-                        default:
-                            return assertUnreachable(
-                                runtime,
-                                'Unknown tool runtime',
-                            );
-                    }
-                },
-            };
-        }
+        case 'both':
+            return buildBothRuntimeDefinition(def.availability);
         default:
             return assertUnreachable(
                 def.availability,

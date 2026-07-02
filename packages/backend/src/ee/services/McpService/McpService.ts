@@ -66,6 +66,7 @@ import {
     ToolRunQueryArgsTransformed,
     UnexpectedServerError,
     UserAttributeValueMap,
+    type ToolOutput,
 } from '@lightdash/common';
 // eslint-disable-next-line import/extensions
 import { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
@@ -473,17 +474,26 @@ export class McpService extends BaseService {
         });
     }
 
-    static async streamToolResult<T extends { result: string }>(
-        result: T | AsyncIterable<T>,
+    private static toolOutputToText(output: ToolOutput): string {
+        const items = Array.isArray(output) ? output : [output];
+        return items
+            .map((item) =>
+                item.status === 'error' ? item.error : String(item.result),
+            )
+            .join('\n');
+    }
+
+    static async streamToolResult(
+        result: ToolOutput | AsyncIterable<ToolOutput>,
     ) {
         if (Symbol.asyncIterator in result) {
             let out = '';
             for await (const chunk of result) {
-                out += chunk.result;
+                out += McpService.toolOutputToText(chunk);
             }
             return out;
         }
-        return result.result;
+        return McpService.toolOutputToText(result);
     }
 
     private static getMcpQueryWaitMs(
@@ -1093,7 +1103,6 @@ export class McpService extends BaseService {
                 title: mcpRunAiWritebackTool.title,
                 description: mcpRunAiWritebackTool.description,
                 inputSchema: mcpRunAiWritebackTool.inputSchema.shape,
-                outputSchema: mcpRunAiWritebackTool.outputSchema.shape,
                 annotations: mcpRunAiWritebackTool.annotations,
             },
             async (args, extra) => {
@@ -1345,7 +1354,6 @@ export class McpService extends BaseService {
                 title: mcpFindExploresTool.title,
                 description: mcpFindExploresTool.description,
                 inputSchema: mcpFindExploresTool.inputSchema.shape,
-                outputSchema: mcpFindExploresTool.outputSchema.shape,
                 annotations: mcpFindExploresTool.annotations,
             },
             async (args, extra) => {
@@ -1421,7 +1429,6 @@ export class McpService extends BaseService {
                 title: mcpFindFieldsTool.title,
                 description: mcpFindFieldsTool.description,
                 inputSchema: mcpFindFieldsTool.inputSchema.shape,
-                outputSchema: mcpFindFieldsTool.outputSchema.shape,
                 annotations: mcpFindFieldsTool.annotations,
             },
             async (args, extra) => {
@@ -1855,7 +1862,6 @@ export class McpService extends BaseService {
                 description: mcpRouteAgentTool.description,
                 inputSchema: mcpRouteAgentTool.inputSchema.shape,
                 annotations: mcpRouteAgentTool.annotations,
-                outputSchema: mcpRouteAgentTool.outputSchema.shape,
             },
             async (args, extra) => {
                 const ctx = getMcpContext(extra);
@@ -3086,7 +3092,6 @@ export class McpService extends BaseService {
                 title: mcpListSkillsTool.title,
                 description: mcpListSkillsTool.description,
                 inputSchema: mcpListSkillsTool.inputSchema.shape,
-                outputSchema: mcpListSkillsTool.outputSchema.shape,
                 annotations: mcpListSkillsTool.annotations,
             },
             async (_args, extra) => {
@@ -3094,7 +3099,8 @@ export class McpService extends BaseService {
                 this.trackToolCall(ctx, McpToolName.LIST_SKILLS);
 
                 const skills = await this.aiAgentToolsService.listMcpSkills();
-                return mcpListSkillsTool.result.structured(
+                return this.buildScopedResponse(
+                    ctx,
                     JSON.stringify({ skills }, null, 2),
                     { skills },
                 );
@@ -3107,7 +3113,6 @@ export class McpService extends BaseService {
                 title: mcpReadSkillTool.title,
                 description: mcpReadSkillTool.description,
                 inputSchema: mcpReadSkillTool.inputSchema.shape,
-                outputSchema: mcpReadSkillTool.outputSchema.shape,
                 annotations: mcpReadSkillTool.annotations,
             },
             async (args, extra) => {
@@ -3124,7 +3129,7 @@ export class McpService extends BaseService {
                 }
                 const { skill, body } = result;
 
-                return mcpReadSkillTool.result.structured(body, {
+                return this.buildScopedResponse(ctx, body, {
                     skill,
                     body,
                 });
@@ -3137,7 +3142,6 @@ export class McpService extends BaseService {
                 title: mcpReadSkillResourceTool.title,
                 description: mcpReadSkillResourceTool.description,
                 inputSchema: mcpReadSkillResourceTool.inputSchema.shape,
-                outputSchema: mcpReadSkillResourceTool.outputSchema.shape,
                 annotations: mcpReadSkillResourceTool.annotations,
             },
             async (args, extra) => {
@@ -3152,7 +3156,7 @@ export class McpService extends BaseService {
                     );
                 }
 
-                return mcpReadSkillResourceTool.result.structured(result.body, {
+                return this.buildScopedResponse(ctx, result.body, {
                     skill: result.skill,
                     resource: result.resource,
                     body: result.body,

@@ -6,6 +6,7 @@ import {
     type McpToolResultBuilders,
     type StandardAgentToolOutput,
     type ToolDescription,
+    type ToolOutput,
     type ToolRuntime,
 } from './defineTool';
 
@@ -27,12 +28,26 @@ export const assertAvailable = (
     }
 };
 
+const getToolOutputText = (output: ToolOutput): string => {
+    const items = Array.isArray(output) ? output : [output];
+    return items
+        .map((item) =>
+            item.status === 'error' ? item.error : String(item.result),
+        )
+        .join('\n');
+};
+
+const hasToolOutputError = (output: ToolOutput): boolean =>
+    Array.isArray(output)
+        ? output.some((item) => item.status === 'error')
+        : output.status === 'error';
+
 export const defaultAgentToModelOutput: AgentToModelOutput<
     StandardAgentToolOutput
-> = ({ output }) =>
-    output.metadata.status === 'error'
-        ? { type: 'error-text', value: output.result }
-        : { type: 'text', value: output.result };
+> = ({ output }) => ({
+    type: hasToolOutputError(output) ? 'error-text' : 'text',
+    value: getToolOutputText(output),
+});
 
 const text = (textContent: string): McpTextResult => ({
     content: [{ type: 'text', text: textContent }],

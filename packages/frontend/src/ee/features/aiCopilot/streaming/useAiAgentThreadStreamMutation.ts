@@ -348,7 +348,11 @@ export function useAiAgentThreadStreamMutation() {
                             !notifiedToolCallIds.has(toolPart.toolCallId)
                         ) {
                             notifiedToolCallIds.add(toolPart.toolCallId);
-                            onToolCall?.(toolCallPart);
+                            const toolCall = parseStreamRawToolCall({
+                                toolName: toolCallPart.toolName,
+                                toolArgs: toolCallPart.toolArgs,
+                            });
+                            if (toolCall) onToolCall?.(toolCall);
                         }
 
                         if (

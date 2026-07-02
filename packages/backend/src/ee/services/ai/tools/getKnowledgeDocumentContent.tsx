@@ -1,6 +1,6 @@
 import { getKnowledgeDocumentContentToolDefinition } from '@lightdash/common';
-import { tool } from 'ai';
 import type { GetKnowledgeDocumentContentFn } from '../types/aiAgentDependencies';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { xmlBuilder } from '../xmlBuilder';
 

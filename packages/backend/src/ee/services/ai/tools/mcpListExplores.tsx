@@ -3,9 +3,9 @@ import {
     listExploresToolDefinition,
     mcpToolListExploresOutputSchema,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import { getExploreRequiredFilters } from '../utils/requiredFilters';
 import { toModelOutput } from '../utils/toModelOutput';
+import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { xmlBuilder } from '../xmlBuilder';
 

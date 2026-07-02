@@ -13,18 +13,22 @@ const dashboardEditPart = {
         patch: [],
     },
     toolResult: {
-        result: '{}',
-        metadata: {
-            status: 'success',
-            slug: 'jaffle-dashboard',
-            name: 'Jaffle dashboard',
-            uuid: 'dashboard-uuid',
-            href: '/projects/project-uuid/dashboards/jaffle-dashboard',
-            warnings: [],
-            versionUuids: { before: null, after: null },
+        status: 'success',
+        type: 'json',
+        result: {
+            result: '{}',
+            metadata: {
+                status: 'success',
+                slug: 'jaffle-dashboard',
+                name: 'Jaffle dashboard',
+                uuid: 'dashboard-uuid',
+                href: '/projects/project-uuid/dashboards/jaffle-dashboard',
+                warnings: [],
+                versionUuids: { before: null, after: null },
+            },
         },
     },
-} as StreamPart;
+} satisfies StreamPart;
 
 const chartEditPart = {
     type: 'toolCall',
@@ -37,18 +41,22 @@ const chartEditPart = {
         patch: [],
     },
     toolResult: {
-        result: '{}',
-        metadata: {
-            status: 'success',
-            slug: 'orders-over-time',
-            name: 'Orders over time',
-            uuid: 'chart-uuid',
-            href: '/projects/project-uuid/saved/chart-uuid',
-            warnings: [],
-            versionUuids: { before: null, after: null },
+        status: 'success',
+        type: 'json',
+        result: {
+            result: '{}',
+            metadata: {
+                status: 'success',
+                slug: 'orders-over-time',
+                name: 'Orders over time',
+                uuid: 'chart-uuid',
+                href: '/projects/project-uuid/saved/chart-uuid',
+                warnings: [],
+                versionUuids: { before: null, after: null },
+            },
         },
     },
-} as StreamPart;
+} satisfies StreamPart;
 
 const chartCreatePart = {
     type: 'toolCall',
@@ -86,17 +94,21 @@ const chartCreatePart = {
         },
     },
     toolResult: {
-        result: '{}',
-        metadata: {
-            status: 'success',
-            slug: 'new-orders-chart',
-            name: 'New orders chart',
-            uuid: 'chart-uuid',
-            href: '/projects/project-uuid/saved/chart-uuid',
-            warnings: [],
+        status: 'success',
+        type: 'json',
+        result: {
+            result: '{}',
+            metadata: {
+                status: 'success',
+                slug: 'new-orders-chart',
+                name: 'New orders chart',
+                uuid: 'chart-uuid',
+                href: '/projects/project-uuid/saved/chart-uuid',
+                warnings: [],
+            },
         },
     },
-} as StreamPart;
+} satisfies StreamPart;
 
 describe('planDashboardAiAgentChanges', () => {
     it('plans a dashboard refresh for current dashboard edits', () => {

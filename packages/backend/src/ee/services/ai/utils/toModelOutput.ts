@@ -1,17 +1,23 @@
-import { ToolResultPart } from 'ai';
+import { type ToolOutput } from '@lightdash/common';
+import { type ToolResultPart } from 'ai';
 
-type ToolOutput = {
-    metadata: { status: string };
-    result: string;
+const toolOutputToText = (output: ToolOutput): string => {
+    const items = Array.isArray(output) ? output : [output];
+    return items
+        .map((item) =>
+            item.status === 'error' ? item.error : String(item.result),
+        )
+        .join('\n');
 };
 
-export const toModelOutput = <T extends ToolOutput>(
-    output: T,
-): ToolResultPart['output'] => {
-    if (output.metadata.status === 'error') {
-        // Some providers support explicit errors, but others don't
-        // AI-sdk handles compat for us
-        return { type: 'error-text', value: output.result };
-    }
-    return { type: 'text', value: output.result };
-};
+const hasToolOutputError = (output: ToolOutput): boolean =>
+    Array.isArray(output)
+        ? output.some((item) => item.status === 'error')
+        : output.status === 'error';
+
+export const toModelOutput = (
+    output: ToolOutput,
+): ToolResultPart['output'] => ({
+    type: hasToolOutputError(output) ? 'error-text' : 'text',
+    value: toolOutputToText(output),
+});

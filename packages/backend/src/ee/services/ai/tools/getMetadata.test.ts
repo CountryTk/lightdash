@@ -3,6 +3,7 @@ import {
     FieldType,
     SupportedDbtAdapter,
     type Explore,
+    type ToolOutput,
 } from '@lightdash/common';
 import { getGetMetadata } from './getMetadata';
 
@@ -59,6 +60,22 @@ const makeExplore = (overrides: {
 
 type ExecuteResult = { result: string; metadata: { status: string } };
 
+const toolOutputToExecuteResult = (output: ToolOutput): ExecuteResult => {
+    const items = Array.isArray(output) ? output : [output];
+    return {
+        result: items
+            .map((item) =>
+                item.status === 'error' ? item.error : String(item.result),
+            )
+            .join('\n'),
+        metadata: {
+            status: items.some((item) => item.status === 'error')
+                ? 'error'
+                : 'success',
+        },
+    };
+};
+
 const execute = async (
     explore: Explore,
     requests: Parameters<
@@ -68,10 +85,14 @@ const execute = async (
     const tool = getGetMetadata({ availableExplores: [explore] });
     const result = await tool.execute!(
         { requests },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        {} as any,
+        { messages: [], toolCallId: 'test' },
     );
-    return result as ExecuteResult;
+
+    if (Symbol.asyncIterator in result) {
+        throw new Error('Unexpected streaming result');
+    }
+
+    return toolOutputToExecuteResult(result);
 };
 
 describe('getMetadata description truncation', () => {
