@@ -63,6 +63,18 @@ export const assertNodeModulesPresent = async (
     }
 };
 
+/**
+ * The login context can point at a different instance than the one the app
+ * was downloaded from — the credential pre-flight passes there, but the
+ * app's project doesn't exist, which would surface as a confusing 404
+ * inside the running app.
+ */
+export const projectNotFoundMessage = (args: {
+    projectUuid: string;
+    serverUrl: string;
+}): string =>
+    `Project ${args.projectUuid} was not found on ${args.serverUrl} (or you don't have access). This app belongs to a different project or instance than the one you're logged into — run 'lightdash login <url>' for the server the app was downloaded from, or pass --project to preview against another project.`;
+
 type AppsPreviewOptions = {
     project?: string;
     url?: string;
@@ -109,6 +121,20 @@ export const appsPreviewHandler = async (
         } catch (err) {
             throw new AuthorizationError(
                 `Your Lightdash credential was rejected by ${serverUrl}. Run 'lightdash login ${serverUrl}' to refresh it.`,
+            );
+        }
+        try {
+            await lightdashApi({
+                method: 'GET',
+                url: `/api/v1/projects/${target.projectUuid}`,
+                body: undefined,
+            });
+        } catch (err) {
+            throw new Error(
+                projectNotFoundMessage({
+                    projectUuid: target.projectUuid,
+                    serverUrl,
+                }),
             );
         }
     }

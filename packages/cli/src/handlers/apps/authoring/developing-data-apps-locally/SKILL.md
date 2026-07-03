@@ -31,7 +31,9 @@ You are editing a Lightdash **data app** that was downloaded with `lightdash dow
 `lightdash apps preview` (run in this folder) starts a local dev server that renders the app against the Lightdash instance you are logged into, using your CLI credential. It writes `.env.local` (gitignored — contains your API key) and runs `pnpm dev`. Requires `pnpm install` to have succeeded; if it hasn't, skip preview and rely on the server rebuild.
 
 - Manual equivalent: write `VITE_LIGHTDASH_URL`, `VITE_LIGHTDASH_API_KEY`, `VITE_LIGHTDASH_PROJECT_UUID` into `.env.local` and run `pnpm dev`.
+- Declared custom dependencies work in preview too — the dev server bundles whatever `pnpm install` put in `node_modules`, the same set the server installs on upload.
 - Preview shows **your** data under **your** permissions and user attributes — viewers of the deployed app may see different data. Do not treat preview as verification of viewer-specific behavior.
+- Preview does **not** apply the deployed Content-Security-Policy. A library that works in preview may still be blocked when deployed; the app page after upload is the final check.
 
 ## Project context (read-only reference)
 
