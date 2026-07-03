@@ -20,18 +20,15 @@ const createChartContentToolArgsSchema = z
 
 const successfulContentToolOutputSchema = z.object({
     status: z.literal('success'),
-    type: z.literal('json'),
-    result: z.object({
-        metadata: z.object({
-            status: z.literal('success'),
-            slug: z.string(),
-        }),
+    metadata: z.object({
+        status: z.literal('success'),
+        slug: z.string(),
     }),
 });
 
 type ContentToolMetadata = z.infer<
     typeof successfulContentToolOutputSchema
->['result']['metadata'];
+>['metadata'];
 
 export type DashboardAiAgentChangeAction =
     | {
@@ -60,7 +57,7 @@ const getSuccessfulContentToolMetadata = (
     if (part.isPreliminary !== false || !part.toolResult) return null;
 
     const output = successfulContentToolOutputSchema.safeParse(part.toolResult);
-    return output.success ? output.data.result.metadata : null;
+    return output.success ? output.data.metadata : null;
 };
 
 const getTargetDashboardSlug = (toolArgs: unknown) => {

@@ -11,18 +11,16 @@ const dashboardEditResult = {
     },
     toolResult: {
         status: 'success',
-        type: 'json',
-        result: {
-            result: '{}',
-            metadata: {
-                status: 'success',
-                slug: 'jaffle-dashboard',
-                name: 'Jaffle dashboard',
-                uuid: '2ba751c1-521f-4af5-a910-e40917f2c24e',
-                href: '/projects/project-uuid/dashboards/jaffle-dashboard',
-                warnings: [],
-                versionUuids: { before: null, after: null },
-            },
+        type: 'string',
+        result: '{}',
+        metadata: {
+            status: 'success',
+            slug: 'jaffle-dashboard',
+            name: 'Jaffle dashboard',
+            uuid: '2ba751c1-521f-4af5-a910-e40917f2c24e',
+            href: '/projects/project-uuid/dashboards/jaffle-dashboard',
+            warnings: [],
+            versionUuids: { before: null, after: null },
         },
     },
 } satisfies AiAgentToolResult;

@@ -14,18 +14,16 @@ const dashboardEditPart = {
     },
     toolResult: {
         status: 'success',
-        type: 'json',
-        result: {
-            result: '{}',
-            metadata: {
-                status: 'success',
-                slug: 'jaffle-dashboard',
-                name: 'Jaffle dashboard',
-                uuid: 'dashboard-uuid',
-                href: '/projects/project-uuid/dashboards/jaffle-dashboard',
-                warnings: [],
-                versionUuids: { before: null, after: null },
-            },
+        type: 'string',
+        result: '{}',
+        metadata: {
+            status: 'success',
+            slug: 'jaffle-dashboard',
+            name: 'Jaffle dashboard',
+            uuid: 'dashboard-uuid',
+            href: '/projects/project-uuid/dashboards/jaffle-dashboard',
+            warnings: [],
+            versionUuids: { before: null, after: null },
         },
     },
 } satisfies StreamPart;
@@ -42,18 +40,16 @@ const chartEditPart = {
     },
     toolResult: {
         status: 'success',
-        type: 'json',
-        result: {
-            result: '{}',
-            metadata: {
-                status: 'success',
-                slug: 'orders-over-time',
-                name: 'Orders over time',
-                uuid: 'chart-uuid',
-                href: '/projects/project-uuid/saved/chart-uuid',
-                warnings: [],
-                versionUuids: { before: null, after: null },
-            },
+        type: 'string',
+        result: '{}',
+        metadata: {
+            status: 'success',
+            slug: 'orders-over-time',
+            name: 'Orders over time',
+            uuid: 'chart-uuid',
+            href: '/projects/project-uuid/saved/chart-uuid',
+            warnings: [],
+            versionUuids: { before: null, after: null },
         },
     },
 } satisfies StreamPart;
@@ -95,17 +91,15 @@ const chartCreatePart = {
     },
     toolResult: {
         status: 'success',
-        type: 'json',
-        result: {
-            result: '{}',
-            metadata: {
-                status: 'success',
-                slug: 'new-orders-chart',
-                name: 'New orders chart',
-                uuid: 'chart-uuid',
-                href: '/projects/project-uuid/saved/chart-uuid',
-                warnings: [],
-            },
+        type: 'string',
+        result: '{}',
+        metadata: {
+            status: 'success',
+            slug: 'new-orders-chart',
+            name: 'New orders chart',
+            uuid: 'chart-uuid',
+            href: '/projects/project-uuid/saved/chart-uuid',
+            warnings: [],
         },
     },
 } satisfies StreamPart;

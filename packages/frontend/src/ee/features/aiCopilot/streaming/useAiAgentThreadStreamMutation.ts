@@ -1,7 +1,6 @@
 import {
     isAiAgentToolName,
     toolImproveContextArgsSchema,
-    toolRunQueryOutputSchema,
 } from '@lightdash/common';
 import { captureException } from '@sentry/react';
 import {
@@ -12,6 +11,7 @@ import {
     type UIMessage,
 } from 'ai';
 import { useCallback } from 'react';
+import { z } from 'zod';
 import { lightdashApiStream } from '../../../../api';
 import { getAiAgentApiBase } from '../hooks/aiAgentRouting';
 import {
@@ -70,6 +70,19 @@ type StepProgressChunk = UIMessageChunk & {
         toolName?: string | null;
     };
     transient?: boolean;
+};
+
+const toolOutputStatusSchema = z.union([
+    z.object({ status: z.literal('success') }).passthrough(),
+    z.object({ status: z.literal('error') }).passthrough(),
+]);
+
+const isSuccessfulToolOutput = (output: unknown): boolean => {
+    const items = Array.isArray(output) ? output : [output];
+    return items.some((item) => {
+        const parsedItem = toolOutputStatusSchema.safeParse(item);
+        return parsedItem.success && parsedItem.data.status === 'success';
+    });
 };
 
 const getAgentThreadReadableStream = async (
@@ -436,16 +449,7 @@ export function useAiAgentThreadStreamMutation() {
                                         break;
                                     }
 
-                                    const output =
-                                        toolRunQueryOutputSchema.safeParse(
-                                            part.output,
-                                        );
-
-                                    if (
-                                        output.success &&
-                                        output.data.metadata.status ===
-                                            'success'
-                                    ) {
+                                    if (isSuccessfulToolOutput(part.output)) {
                                         handledToolOutputIds.add(
                                             part.toolCallId,
                                         );

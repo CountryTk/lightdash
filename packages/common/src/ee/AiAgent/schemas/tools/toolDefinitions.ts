@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import assertUnreachable from '../../../../utils/assertUnreachable';
 import {
     MCP_TOOL_RUN_AI_WRITEBACK_DESCRIPTION,
     mcpRunAiWritebackArgsSchema,
@@ -256,25 +257,42 @@ const contextWriteAnnotations: McpToolAnnotations = {
 
 const emptyInputSchema = z.object({});
 
+const toolJsonValueSchema: z.ZodType<ToolJsonValue> = z.lazy(() =>
+    z.union([
+        z.string(),
+        z.number().finite(),
+        z.boolean(),
+        z.null(),
+        z.array(toolJsonValueSchema),
+        z.record(toolJsonValueSchema),
+    ]),
+);
+
+const toolOutputMetadataSchema = z.record(z.unknown()).optional();
+
 const toolOutputItemSchema = z.union([
     z.object({
         status: z.literal('success'),
         type: z.literal('json'),
-        result: z.custom<ToolJsonValue>(),
+        result: toolJsonValueSchema,
+        metadata: toolOutputMetadataSchema,
     }),
     z.object({
         status: z.literal('success'),
         type: z.literal('csv'),
         result: z.string(),
+        metadata: toolOutputMetadataSchema,
     }),
     z.object({
         status: z.literal('success'),
         type: z.literal('string'),
         result: z.string(),
+        metadata: toolOutputMetadataSchema,
     }),
     z.object({
         status: z.literal('error'),
         error: z.string(),
+        metadata: toolOutputMetadataSchema,
     }),
 ]);
 
@@ -286,9 +304,18 @@ const toolOutputSchema = z.union([
 const getToolOutputText = (output: ToolOutput): string => {
     const items = Array.isArray(output) ? output : [output];
     return items
-        .map((item) =>
-            item.status === 'error' ? item.error : String(item.result),
-        )
+        .map((item) => {
+            if (item.status === 'error') return item.error;
+            switch (item.type) {
+                case 'json':
+                    return JSON.stringify(item.result, null, 2);
+                case 'csv':
+                case 'string':
+                    return item.result;
+                default:
+                    return assertUnreachable(item, 'Unknown tool output type');
+            }
+        })
         .join('\n');
 };
 

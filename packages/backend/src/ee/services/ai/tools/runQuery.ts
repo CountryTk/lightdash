@@ -12,6 +12,7 @@ import {
     type Explore,
     type ToolRunQueryArgsTransformed,
 } from '@lightdash/common';
+import { tool } from 'ai';
 import { NO_RESULTS_RETRY_PROMPT } from '../prompts/noResultsRetry';
 import type {
     CreateOrUpdateArtifactFn,
@@ -30,7 +31,6 @@ import {
 import { renderEcharts } from '../utils/renderEcharts';
 import { serializeData } from '../utils/serializeData';
 import { toModelOutput } from '../utils/toModelOutput';
-import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import {
     validateAxisFields,

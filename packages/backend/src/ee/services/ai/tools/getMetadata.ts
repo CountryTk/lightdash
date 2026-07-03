@@ -5,7 +5,7 @@ import {
     type CompiledField,
     type Explore,
 } from '@lightdash/common';
-import { tool } from '../utils/tool';
+import { tool } from 'ai';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { summarizeRequiredFilters } from './grepFieldsIndex';
 

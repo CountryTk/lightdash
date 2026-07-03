@@ -37,11 +37,28 @@ export type ToolJsonValue =
     | ToolJsonValue[]
     | { [key: string]: ToolJsonValue };
 
+export type ToolOutputMetadata = Record<string, unknown>;
+
 export type ToolOutputItem =
-    | { status: 'success'; type: 'json'; result: ToolJsonValue }
-    | { status: 'success'; type: 'csv'; result: string }
-    | { status: 'success'; type: 'string'; result: string }
-    | { status: 'error'; error: string };
+    | {
+          status: 'success';
+          type: 'json';
+          result: ToolJsonValue;
+          metadata?: ToolOutputMetadata;
+      }
+    | {
+          status: 'success';
+          type: 'csv';
+          result: string;
+          metadata?: ToolOutputMetadata;
+      }
+    | {
+          status: 'success';
+          type: 'string';
+          result: string;
+          metadata?: ToolOutputMetadata;
+      }
+    | { status: 'error'; error: string; metadata?: ToolOutputMetadata };
 
 export type ToolOutput = ToolOutputItem | ToolOutputItem[];
 

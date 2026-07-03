@@ -9,14 +9,11 @@ type LocationLike = Parameters<typeof isSameLocation>[1];
 
 const successfulContentToolOutputSchema = z.object({
     status: z.literal('success'),
-    type: z.literal('json'),
-    result: z.object({
-        metadata: z.object({
-            status: z.literal('success'),
-            href: z.string(),
-            uuid: z.string(),
-            slug: z.string(),
-        }),
+    metadata: z.object({
+        status: z.literal('success'),
+        href: z.string(),
+        uuid: z.string(),
+        slug: z.string(),
     }),
 });
 
@@ -44,7 +41,7 @@ const getDashboardNavigationTargetFromContentToolResult = (
     );
     if (!output.success) return undefined;
 
-    const { metadata } = output.data.result;
+    const { metadata } = output.data;
     return {
         dashboardUrl: metadata.href,
         dashboardUuid: metadata.uuid,

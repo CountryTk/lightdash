@@ -2,9 +2,9 @@ import {
     loadProjectContextToolDefinition,
     type ProjectContextEntry,
 } from '@lightdash/common';
+import { tool } from 'ai';
 import Logger from '../../../../logging/logger';
 import { toModelOutput } from '../utils/toModelOutput';
-import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { filterProjectContext } from './filterProjectContext';
 

@@ -1,7 +1,7 @@
 import { improveContextToolDefinition } from '@lightdash/common';
+import { tool } from 'ai';
 import Logger from '../../../../logging/logger';
 import { toModelOutput } from '../utils/toModelOutput';
-import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 const toolDefinition = improveContextToolDefinition.for('agent');

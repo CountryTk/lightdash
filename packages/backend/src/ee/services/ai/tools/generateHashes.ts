@@ -2,8 +2,8 @@ import {
     generateHashesToolDefinition,
     hashStringToBase36,
 } from '@lightdash/common';
+import { tool } from 'ai';
 import { toModelOutput } from '../utils/toModelOutput';
-import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 const toolDefinition = generateHashesToolDefinition.for('agent');

@@ -3,10 +3,10 @@ import {
     InsufficientGitPermissionsError,
     PullRequestProvider,
 } from '@lightdash/common';
+import { tool } from 'ai';
 import { WritebackGitNotConnectedError } from '../../AiWritebackService/errors';
 import type { EditProjectContextFn } from '../types/aiAgentDependencies';
 import { toModelOutput } from '../utils/toModelOutput';
-import { tool } from '../utils/tool';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {
