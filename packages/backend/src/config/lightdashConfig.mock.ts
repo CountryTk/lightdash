@@ -413,6 +413,7 @@ export const lightdashConfigMock: LightdashConfig = {
         e2bCodingAgentTemplateTag: '',
         dependencyRegistryHosts: ['registry.npmjs.org'],
         dependencyInstallTimeoutMs: 120_000,
+        customDependenciesEnabled: true,
     },
     enabledFeatureFlags: new Set<string>(),
     disabledFeatureFlags: new Set<string>(),
