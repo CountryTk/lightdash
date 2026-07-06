@@ -3,6 +3,7 @@ import {
     FieldType,
     SupportedDbtAdapter,
     type Explore,
+    type ToolOutput,
 } from '@lightdash/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { FindExploresFn } from '../types/aiAgentDependencies';
@@ -65,19 +66,33 @@ const makeExplore = (over: {
     },
 });
 
-type ExecuteResult = { result: string; metadata: { status: string } };
-
 const noFtsResults = vi.fn(async () => ({
     topMatchingFields: [],
 })) as unknown as FindExploresFn;
 
+const getSuccessStringOutput = (output: ToolOutput) => {
+    if (Array.isArray(output)) {
+        throw new Error('Unexpected array output');
+    }
+    if (output.status === 'error') {
+        throw new Error(output.error);
+    }
+    if (output.type !== 'string') {
+        throw new Error(`Unexpected output type: ${output.type}`);
+    }
+    return output;
+};
+
 const execute = async (
     tool: ReturnType<typeof getGrepFields>,
     args: { patterns: string[]; exploreName: string | null },
-): Promise<ExecuteResult> => {
+) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await tool.execute!(args, {} as any);
-    return result as ExecuteResult;
+    if (Symbol.asyncIterator in result) {
+        throw new Error('Unexpected streaming result');
+    }
+    return getSuccessStringOutput(result);
 };
 
 describe('grepFields locality ranking', () => {

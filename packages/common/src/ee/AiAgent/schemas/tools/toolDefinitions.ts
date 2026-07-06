@@ -257,18 +257,10 @@ const contextWriteAnnotations: McpToolAnnotations = {
 
 const emptyInputSchema = z.object({});
 
-const toolJsonValueSchema: z.ZodType<ToolJsonValue> = z.lazy(() =>
-    z.union([
-        z.string(),
-        z.number().finite(),
-        z.boolean(),
-        z.null(),
-        z.array(toolJsonValueSchema),
-        z.record(toolJsonValueSchema),
-    ]),
-);
-
 const toolOutputMetadataSchema = z.record(z.unknown()).optional();
+const toolJsonValueSchema: z.ZodType<ToolJsonValue> = z
+    .object({})
+    .passthrough();
 
 const toolOutputItemSchema = z.union([
     z.object({
@@ -296,7 +288,7 @@ const toolOutputItemSchema = z.union([
     }),
 ]);
 
-const toolOutputSchema = z.union([
+const toolOutputSchema: z.ZodType<ToolOutput> = z.union([
     toolOutputItemSchema,
     z.array(toolOutputItemSchema),
 ]);

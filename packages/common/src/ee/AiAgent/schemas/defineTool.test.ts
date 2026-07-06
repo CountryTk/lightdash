@@ -3,7 +3,6 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 import {
     defineTool,
     type AgentToModelOutput,
-    type ToolJsonValue,
     type ToolOutput,
 } from './defineTool';
 import {
@@ -19,7 +18,7 @@ const outputItemSchema = z.union([
     z.object({
         status: z.literal('success'),
         type: z.literal('json'),
-        result: z.custom<ToolJsonValue>(),
+        result: z.object({}).passthrough(),
     }),
     z.object({
         status: z.literal('success'),
@@ -60,16 +59,19 @@ const mcpAnnotations = {
 
 describe('defineTool', () => {
     it('builds separate agent and MCP runtime views', () => {
-        const agentView = generateVisualizationToolDefinition.for('agent');
+        const agentView = generateVisualizationToolDefinition.for('ai-sdk');
         const mcpView = runQueryToolDefinition.for('mcp');
 
-        expect(agentView.name).toBe('generateVisualization');
+        expect(generateVisualizationToolDefinition.name).toBe(
+            'generateVisualization',
+        );
+        expect(agentView.outputSchema).toBeDefined();
         expect(mcpView.name).toBe('run_metric_query');
         expect(mcpView.canonicalName).toBe('runQuery');
         expect(mcpView.outputSchema).toBeDefined();
     });
 
-    it('builds spreadable agent views with output schemas', () => {
+    it('builds AI SDK tools with output schemas', () => {
         const tool = defineTool({
             name: 'sampleAgentTool',
             title: 'Sample agent tool',
@@ -82,16 +84,33 @@ describe('defineTool', () => {
             outputSchema,
         });
 
-        const agentView = tool.for('agent');
+        const agentView = tool.for('ai-sdk');
         expect(agentView.outputSchema).toBe(outputSchema);
         expect(
             agentView.toModelOutput({
+                toolCallId: 'tool-call-1',
+                input: {},
                 output: {
                     status: 'error',
                     error: 'Nope',
                 },
             }),
         ).toEqual({ type: 'error-text', value: 'Nope' });
+
+        const builtTool = agentView.build({
+            description: 'Overridden description',
+            needsApproval: true,
+            execute: async () => ({
+                status: 'success',
+                type: 'string',
+                result: 'Done',
+            }),
+        });
+
+        expect(builtTool.description).toBe('Overridden description');
+        expect(builtTool.needsApproval).toBe(true);
+        expect(builtTool.outputSchema).toBe(outputSchema);
+        expect(builtTool.execute).toBeDefined();
     });
 
     it('builds agent validation and keeps MCP input schemas ref-free', () => {
@@ -120,20 +139,26 @@ describe('defineTool', () => {
             outputSchema,
         });
 
-        const agentInputSchema = tool.for('agent').inputSchema;
-        const { jsonSchema, validate } = agentInputSchema;
-        expect(jsonSchema).toEqual(
+        const agentInputSchema = tool.for('ai-sdk').inputSchema;
+        if (
+            !('jsonSchema' in agentInputSchema) ||
+            !('validate' in agentInputSchema)
+        ) {
+            throw new Error('Expected ai-sdk input schema wrapper');
+        }
+
+        expect(agentInputSchema.jsonSchema).toEqual(
             zodToJsonSchema(inputSchema, {
                 $refStrategy: 'root',
                 target: 'jsonSchema7',
             }),
         );
-        expect(validate?.(input)).toEqual({
+        expect(agentInputSchema.validate?.(input)).toEqual({
             success: true,
             value: input,
         });
         expect(
-            validate?.({
+            agentInputSchema.validate?.({
                 first: { value: 1 },
                 second: { value: 'two' },
             }),
@@ -205,7 +230,7 @@ describe('defineTool', () => {
             outputSchema,
         });
 
-        expect(tool.for('agent').description).toBe('Call sampleTool');
+        expect(tool.for('ai-sdk').description).toBe('Call sampleTool');
         expect(tool.for('mcp').description).toBe('Call sample_tool');
     });
 

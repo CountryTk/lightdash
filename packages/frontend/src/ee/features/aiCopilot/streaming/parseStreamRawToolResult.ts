@@ -79,7 +79,7 @@ const parseToolArgs = (toolName: ParsedToolName, toolArgs: unknown) =>
 
 const parseToolOutput = (toolName: ParsedToolName, toolOutput: unknown) => {
     const outputSchema =
-        agentToolDefinitionsByName[toolName].for('agent').outputSchema;
+        agentToolDefinitionsByName[toolName].for('ai-sdk').outputSchema;
 
     return outputSchema?.safeParse(toolOutput) ?? null;
 };

@@ -3,13 +3,11 @@ import {
     InsufficientGitPermissionsError,
     PullRequestProvider,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import {
     WritebackGitNotConnectedError,
     WritebackThreadPrClosedError,
 } from '../../AiWritebackService/errors';
 import type { EditDbtProjectFn } from '../types/aiAgentDependencies';
-import { toModelOutput } from '../utils/toModelOutput';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 
 type Dependencies = {
@@ -58,11 +56,10 @@ const classifyWritebackError = (error: unknown): WritebackErrorCode => {
     return 'unknown';
 };
 
-const toolDefinition = editDbtProjectToolDefinition.for('agent');
+const toolDefinition = editDbtProjectToolDefinition.for('ai-sdk');
 
 export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
-    tool({
-        ...toolDefinition,
+    toolDefinition.build({
         execute: async (
             {
                 prompt,
@@ -118,6 +115,8 @@ export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
                 }
 
                 return {
+                    status: 'success' as const,
+                    type: 'string' as const,
                     result,
                     metadata: {
                         status: 'success' as const,
@@ -136,7 +135,8 @@ export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
                 // again" suffix, no Sentry noise) so the agent relays it.
                 if (error instanceof WritebackThreadPrClosedError) {
                     return {
-                        result: error.message,
+                        status: 'error' as const,
+                        error: error.message,
                         metadata: {
                             status: 'error' as const,
                             errorCode: 'pull_request_not_open' as const,
@@ -147,7 +147,8 @@ export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
                 // retry suffix, no Sentry noise.
                 if (error instanceof InsufficientGitPermissionsError) {
                     return {
-                        result: GIT_WRITE_PERMISSION_AGENT_MESSAGE,
+                        status: 'error' as const,
+                        error: GIT_WRITE_PERMISSION_AGENT_MESSAGE,
                         metadata: {
                             status: 'error' as const,
                             errorCode: 'git_write_permission' as const,
@@ -155,7 +156,8 @@ export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
                     };
                 }
                 return {
-                    result: toolErrorHandler(
+                    status: 'error' as const,
+                    error: toolErrorHandler(
                         error,
                         'Error running AI writeback. No pull request was opened.',
                     ),
@@ -166,5 +168,4 @@ export const getEditDbtProject = ({ editDbtProject }: Dependencies) =>
                 };
             }
         },
-        toModelOutput: ({ output }) => toModelOutput(output),
     });

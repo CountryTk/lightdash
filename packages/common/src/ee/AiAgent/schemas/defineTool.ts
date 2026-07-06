@@ -1,4 +1,4 @@
-import { type Schema } from 'ai';
+import { type Tool } from 'ai';
 import { type z } from 'zod';
 import assertUnreachable from '../../../utils/assertUnreachable';
 import { createAgentInputSchema } from './agentInputSchema';
@@ -29,13 +29,9 @@ export type AgentToModelOutput<TOutput = unknown> = (args: {
     output: TOutput;
 }) => AgentModelOutput;
 
-export type ToolJsonValue =
-    | string
-    | number
-    | boolean
-    | null
-    | ToolJsonValue[]
-    | { [key: string]: ToolJsonValue };
+// TODO: tighten this back to a recursive JSONValue type once all tool
+// outputs are migrated away from loose object payloads.
+export type ToolJsonValue = Record<string, unknown>;
 
 export type ToolOutputMetadata = Record<string, unknown>;
 
@@ -104,23 +100,6 @@ export type McpToolResultBuilders<TStructuredContent = unknown> = {
     ): McpStructuredResult<TStructuredContent>;
 };
 
-type AgentToolViewBase<TName extends string, TInput extends ToolInputSchema> = {
-    name: TName;
-    title: string;
-    description: string;
-    inputSchema: Schema<z.infer<TInput>>;
-    meta: ToolMeta | undefined;
-};
-
-export type AgentToolView<
-    TName extends string,
-    TInput extends ToolInputSchema,
-    TOutputSchema extends ToolOutputSchema,
-> = AgentToolViewBase<TName, TInput> & {
-    outputSchema: TOutputSchema;
-    toModelOutput: AgentToModelOutput<ToolOutput>;
-};
-
 type McpToolViewBase<
     TName extends string,
     TInput extends ToolInputSchema,
@@ -174,13 +153,36 @@ type McpNameForAvailability<TAvailability extends ToolAvailability> =
         ? TMcpName
         : never;
 
+// TODO: temporary ai-sdk build override bag until we split adapter/runtime
+// concerns more cleanly.
+type AiSdkBuildArgs<TInput extends ToolInputSchema> = {
+    execute: NonNullable<Tool<z.infer<TInput>, ToolOutput>['execute']>;
+} & Partial<
+    Pick<
+        Tool<z.infer<TInput>, ToolOutput>,
+        'title' | 'description' | 'inputSchema' | 'needsApproval' | 'strict'
+    >
+>;
+
 type ToolDefinitionRuntimeViews<
     TName extends string,
     TInput extends ToolInputSchema,
     TOutputSchema extends ToolOutputSchema,
     TAvailability extends ToolAvailability,
 > = [TAvailability] extends [AgentOnlyAvailability]
-    ? { for(runtime: 'agent'): AgentToolView<TName, TInput, TOutputSchema> }
+    ? {
+          for(runtime: 'ai-sdk'): Pick<
+              Tool<z.infer<TInput>, ToolOutput>,
+              'title' | 'description' | 'inputSchema' | 'outputSchema'
+          > & {
+              toModelOutput: NonNullable<
+                  Tool<unknown, ToolOutput>['toModelOutput']
+              >;
+              build(
+                  args: AiSdkBuildArgs<TInput>,
+              ): Tool<z.infer<TInput>, ToolOutput>;
+          };
+      }
     : [TAvailability] extends [McpOnlyAvailability]
       ? {
             for(
@@ -193,7 +195,17 @@ type ToolDefinitionRuntimeViews<
             >;
         }
       : {
-            for(runtime: 'agent'): AgentToolView<TName, TInput, TOutputSchema>;
+            for(runtime: 'ai-sdk'): Pick<
+                Tool<z.infer<TInput>, ToolOutput>,
+                'title' | 'description' | 'inputSchema' | 'outputSchema'
+            > & {
+                toModelOutput: NonNullable<
+                    Tool<unknown, ToolOutput>['toModelOutput']
+                >;
+                build(
+                    args: AiSdkBuildArgs<TInput>,
+                ): Tool<z.infer<TInput>, ToolOutput>;
+            };
             for(
                 runtime: 'mcp',
             ): McpToolView<
@@ -256,13 +268,17 @@ export type ToolDefinitionInstance = AnyToolDefinition<
     ToolOutputSchema
 >;
 
-export type ToolInput<T extends ToolDefinitionInstance> = z.infer<
+export type ToolInput<T extends { inputSchema: ToolInputSchema }> = z.infer<
     T['inputSchema']
 >;
 
-export type ToolInputTransformed<T extends ToolDefinitionInstance> = z.infer<
-    T['inputSchemaTransformed']
->;
+export type ToolInputTransformed<
+    T extends {
+        inputSchemaTransformed: ToolTransformedInputSchema<T['inputSchema']>;
+    } & {
+        inputSchema: ToolInputSchema;
+    },
+> = z.infer<T['inputSchemaTransformed']>;
 
 export type ToolDefinitionArgs<
     TName extends string,
@@ -341,17 +357,36 @@ export function defineTool<
     const inputSchemaTransformed: ToolTransformedInputSchema<TInput> =
         def.inputSchemaTransformed ?? def.inputSchema;
 
-    const buildAgentView = (
+    const buildAiSdkView = (
         agentConfig: AgentToolConfig,
-    ): AgentToolView<TName, TInput, TOutputSchema> => ({
-        name: def.name,
-        title: def.title,
-        description: resolveDescription(def.description, def.name),
-        inputSchema: createAgentInputSchema(def.inputSchema),
-        outputSchema: def.outputSchema,
-        meta: def.meta,
-        toModelOutput: agentConfig.toModelOutput,
-    });
+    ): Pick<
+        Tool<z.infer<TInput>, ToolOutput>,
+        'title' | 'description' | 'inputSchema' | 'outputSchema'
+    > & {
+        toModelOutput: NonNullable<Tool<unknown, ToolOutput>['toModelOutput']>;
+        build(args: AiSdkBuildArgs<TInput>): Tool<z.infer<TInput>, ToolOutput>;
+    } => {
+        const toModelOutput: NonNullable<
+            Tool<unknown, ToolOutput>['toModelOutput']
+        > = ({ output }) => agentConfig.toModelOutput({ output });
+
+        const aiSdkToolDefinition = {
+            title: def.title,
+            description: resolveDescription(def.description, def.name),
+            inputSchema: createAgentInputSchema(def.inputSchema),
+            outputSchema: def.outputSchema,
+            toModelOutput,
+        };
+
+        return {
+            ...aiSdkToolDefinition,
+            build: ({ execute, ...overrides }) => ({
+                ...aiSdkToolDefinition,
+                ...overrides,
+                execute,
+            }),
+        };
+    };
 
     const buildMcpView = <TMcpName extends string>(
         mcpConfig: McpToolConfig<TMcpName>,
@@ -390,16 +425,24 @@ export function defineTool<
     > => {
         const { agent, mcp } = availability;
 
-        function forRuntime(
-            runtime: 'agent',
-        ): AgentToolView<TName, TInput, TOutputSchema>;
+        function forRuntime(runtime: 'ai-sdk'): Pick<
+            Tool<z.infer<TInput>, ToolOutput>,
+            'title' | 'description' | 'inputSchema' | 'outputSchema'
+        > & {
+            toModelOutput: NonNullable<
+                Tool<unknown, ToolOutput>['toModelOutput']
+            >;
+            build(
+                args: AiSdkBuildArgs<TInput>,
+            ): Tool<z.infer<TInput>, ToolOutput>;
+        };
         function forRuntime(
             runtime: 'mcp',
         ): McpToolView<TName, TInput, TOutputSchema, TMcpName>;
-        function forRuntime(runtime: ToolRuntime) {
+        function forRuntime(runtime: 'ai-sdk' | 'mcp') {
             switch (runtime) {
-                case 'agent':
-                    return buildAgentView(agent);
+                case 'ai-sdk':
+                    return buildAiSdkView(agent);
                 case 'mcp':
                     return buildMcpView(mcp);
                 default:
@@ -420,8 +463,8 @@ export function defineTool<
             return {
                 ...base,
                 availability: def.availability,
-                for(_runtime: 'agent') {
-                    return buildAgentView(agent);
+                for(_runtime: 'ai-sdk') {
+                    return buildAiSdkView(agent);
                 },
             };
         }

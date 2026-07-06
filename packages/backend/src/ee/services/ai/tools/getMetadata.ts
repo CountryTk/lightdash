@@ -5,11 +5,10 @@ import {
     type CompiledField,
     type Explore,
 } from '@lightdash/common';
-import { tool } from 'ai';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
 import { summarizeRequiredFilters } from './grepFieldsIndex';
 
-const toolDefinition = getMetadataToolDefinition.for('agent');
+const toolDefinition = getMetadataToolDefinition.for('ai-sdk');
 
 type Dependencies = {
     availableExplores: Explore[];
@@ -141,8 +140,7 @@ const renderField = (
 export const getGetMetadata = ({ availableExplores }: Dependencies) => {
     const byName = new Map(availableExplores.map((e) => [e.name, e]));
 
-    return tool({
-        ...toolDefinition,
+    return toolDefinition.build({
         execute: async ({ requests }) => {
             try {
                 const blocks: string[] = [];
@@ -175,12 +173,15 @@ export const getGetMetadata = ({ availableExplores }: Dependencies) => {
                     }
                 }
                 return {
+                    status: 'success' as const,
+                    type: 'string' as const,
                     result: blocks.join('\n\n'),
                     metadata: { status: 'success' as const },
                 };
             } catch (error) {
                 return {
-                    result: toolErrorHandler(error, 'Error getting metadata'),
+                    status: 'error' as const,
+                    error: toolErrorHandler(error, 'Error getting metadata'),
                     metadata: { status: 'error' as const },
                 };
             }

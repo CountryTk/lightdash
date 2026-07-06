@@ -1,5 +1,4 @@
 import { grepFieldsToolDefinition, type Explore } from '@lightdash/common';
-import { tool } from 'ai';
 import Logger from '../../../../logging/logger';
 import type { FindExploresFn } from '../types/aiAgentDependencies';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
@@ -13,7 +12,7 @@ import {
     type FieldEntry,
 } from './grepFieldsIndex';
 
-const toolDefinition = grepFieldsToolDefinition.for('agent');
+const toolDefinition = grepFieldsToolDefinition.for('ai-sdk');
 
 type Dependencies = {
     availableExplores: Explore[];
@@ -215,8 +214,7 @@ export const getGrepFields = ({
         if (summary) requiredFiltersByExplore.set(explore.name, summary);
     }
 
-    return tool({
-        ...toolDefinition,
+    return toolDefinition.build({
         execute: async ({ patterns, exploreName }) => {
             try {
                 const scoped = exploreName
@@ -316,6 +314,8 @@ export const getGrepFields = ({
                                   .join('\n')}`
                             : '';
                     return {
+                        status: 'success' as const,
+                        type: 'string' as const,
                         result: `${blocksText}${crossCheck}`,
                         metadata: { status: 'success' as const, patternStats },
                     };
@@ -325,6 +325,8 @@ export const getGrepFields = ({
                 // Keep the per-pattern diagnosis (e.g. "matched all N fields")
                 // in front of the fallback so the agent knows WHY grep is dry.
                 return {
+                    status: 'success' as const,
+                    type: 'string' as const,
                     result:
                         ftsFields.length > 0
                             ? `${blocksText}\n\n${renderFtsFallback(ftsFields)}`
@@ -333,7 +335,8 @@ export const getGrepFields = ({
                 };
             } catch (error) {
                 return {
-                    result: toolErrorHandler(error, 'Error grepping fields'),
+                    status: 'error' as const,
+                    error: toolErrorHandler(error, 'Error grepping fields'),
                     metadata: { status: 'error' as const },
                 };
             }
