@@ -7,6 +7,10 @@ import { type AiAgentToolResult } from '../types';
 
 type LocationLike = Parameters<typeof isSameLocation>[1];
 
+const dashboardContentToolArgsSchema = z.object({
+    type: z.literal('dashboard'),
+});
+
 const successfulContentToolOutputSchema = z.object({
     status: z.literal('success'),
     metadata: z.object({
@@ -34,7 +38,10 @@ const getDashboardNavigationTargetFromContentToolResult = (
     ) {
         return undefined;
     }
-    if (toolResult.toolArgs.type !== 'dashboard') return undefined;
+    const toolArgs = dashboardContentToolArgsSchema.safeParse(
+        toolResult.toolArgs,
+    );
+    if (!toolArgs.success) return undefined;
 
     const output = successfulContentToolOutputSchema.safeParse(
         toolResult.toolResult,
