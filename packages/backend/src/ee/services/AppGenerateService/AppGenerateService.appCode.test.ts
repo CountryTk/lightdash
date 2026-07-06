@@ -2,10 +2,13 @@ import {
     ParameterError,
     TooManyRequestsError,
     type DataAppCode,
+    type DataAppDependencies,
     type ImportAppCodeRequestBody,
 } from '@lightdash/common';
+import { createHash } from 'node:crypto';
 import { extract as tarExtract } from 'tar-stream';
 import { AppGenerateService } from './AppGenerateService';
+import { TEMPLATE_DEPENDENCIES } from './templateDependencies';
 
 vi.mock('e2b', () => ({
     Sandbox: class {},
@@ -51,6 +54,23 @@ const makeCode = (files?: DataAppCode['files']): DataAppCode => ({
         },
     ],
 });
+
+const makeDeps = (
+    customDeps: Record<string, string> = {},
+    opts: { sdkVersion?: string; lockfile?: string } = {},
+): DataAppDependencies => {
+    const dependencies = {
+        ...TEMPLATE_DEPENDENCIES,
+        '@lightdash/query-sdk': opts.sdkVersion ?? '0.999.0',
+        ...customDeps,
+    };
+    return {
+        packageJson: JSON.stringify({ dependencies }),
+        lockfile:
+            opts.lockfile ??
+            `lockfileVersion: '9.0'\n# ${Object.keys(dependencies).join(' ')}\n`,
+    };
+};
 
 const s3SendSpy = vi.fn().mockResolvedValue({});
 
@@ -156,6 +176,7 @@ describe('AppGenerateService.importAppCode', () => {
             { version: 1, prompt: '' },
             'pending',
             expect.any(Object),
+            undefined, // no declared dependencies
         );
 
         // S3 PutObjectCommand sent for source.tar
@@ -210,6 +231,7 @@ describe('AppGenerateService.importAppCode', () => {
             'pending',
             USER_UUID,
             expect.any(Object),
+            undefined, // no declared dependencies
         );
 
         // scheduler enqueued with version 5 and project org, not user's org
