@@ -1,4 +1,7 @@
-import { createContentToolDefinition } from '@lightdash/common';
+import {
+    createContentToolDefinition,
+    type ContentToolSuccessMetadata,
+} from '@lightdash/common';
 import type { CreateContentFn } from '../types/aiAgentDependencies';
 import { getContentWarnings } from '../utils/contentWarnings';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
@@ -45,7 +48,7 @@ export const getCreateContent = ({ createContent }: Dependencies) =>
                     uuid: result.uuid,
                     href: result.href,
                     warnings,
-                };
+                } satisfies ContentToolSuccessMetadata;
 
                 return {
                     status: 'success' as const,

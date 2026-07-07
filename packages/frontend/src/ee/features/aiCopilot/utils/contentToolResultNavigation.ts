@@ -1,3 +1,4 @@
+import { contentToolSuccessOutputSchema } from '@lightdash/common';
 import { z } from 'zod';
 import {
     isSameDashboardRoute,
@@ -9,16 +10,6 @@ type LocationLike = Parameters<typeof isSameLocation>[1];
 
 const dashboardContentToolArgsSchema = z.object({
     type: z.literal('dashboard'),
-});
-
-const successfulContentToolOutputSchema = z.object({
-    status: z.literal('success'),
-    metadata: z.object({
-        status: z.literal('success'),
-        href: z.string(),
-        uuid: z.string(),
-        slug: z.string(),
-    }),
 });
 
 const getDashboardNavigationTargetFromContentToolResult = (
@@ -43,7 +34,7 @@ const getDashboardNavigationTargetFromContentToolResult = (
     );
     if (!toolArgs.success) return undefined;
 
-    const output = successfulContentToolOutputSchema.safeParse(
+    const output = contentToolSuccessOutputSchema.safeParse(
         toolResult.toolResult,
     );
     if (!output.success) return undefined;

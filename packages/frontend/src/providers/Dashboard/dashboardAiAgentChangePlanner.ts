@@ -1,3 +1,7 @@
+import {
+    contentToolSuccessOutputSchema,
+    type ContentToolSuccessMetadata,
+} from '@lightdash/common';
 import { z } from 'zod';
 import { type StreamPart } from '../../ee/features/aiCopilot/store/aiAgentThreadStreamSlice';
 
@@ -18,18 +22,6 @@ const createChartContentToolArgsSchema = z
     })
     .passthrough();
 
-const successfulContentToolOutputSchema = z.object({
-    status: z.literal('success'),
-    metadata: z.object({
-        status: z.literal('success'),
-        slug: z.string(),
-    }),
-});
-
-type ContentToolMetadata = z.infer<
-    typeof successfulContentToolOutputSchema
->['metadata'];
-
 export type DashboardAiAgentChangeAction =
     | {
           type: 'refreshDashboard';
@@ -49,14 +41,14 @@ export type DashboardAiAgentChangePlan = {
 
 const getSuccessfulContentToolMetadata = (
     part: StreamPart,
-): ContentToolMetadata | null => {
+): ContentToolSuccessMetadata | null => {
     if (part.type !== 'toolCall') return null;
     if (part.toolName !== 'createContent' && part.toolName !== 'editContent') {
         return null;
     }
     if (part.isPreliminary !== false || !part.toolResult) return null;
 
-    const output = successfulContentToolOutputSchema.safeParse(part.toolResult);
+    const output = contentToolSuccessOutputSchema.safeParse(part.toolResult);
     return output.success ? output.data.metadata : null;
 };
 

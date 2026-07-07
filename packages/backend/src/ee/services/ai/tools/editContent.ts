@@ -1,4 +1,7 @@
-import { editContentToolDefinition } from '@lightdash/common';
+import {
+    editContentToolDefinition,
+    type ContentToolSuccessMetadata,
+} from '@lightdash/common';
 import type { EditContentFn } from '../types/aiAgentDependencies';
 import { getContentWarnings } from '../utils/contentWarnings';
 import { toolErrorHandler } from '../utils/toolErrorHandler';
@@ -43,7 +46,7 @@ export const getEditContent = ({ editContent }: Dependencies) =>
                     href: result.href,
                     versionUuids: result.versionUuids,
                     warnings,
-                };
+                } satisfies ContentToolSuccessMetadata;
 
                 return {
                     status: 'success' as const,
