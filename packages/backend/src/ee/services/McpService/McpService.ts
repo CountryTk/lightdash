@@ -40,6 +40,11 @@ import {
     MCP_QUERY_POLL_INTERVAL_MS,
     MCP_QUERY_SYNC_WAIT_MS,
     mcpListProjectsToolDefinition,
+    mcpQueryResultDoneMetricQueryResultSchema,
+    mcpQueryResultDoneSqlResultSchema,
+    mcpRenderChartResultSchema,
+    mcpRunningQueryResultSchema,
+    mcpSqlQueryCompletedResultSchema,
     MetricQuery,
     MissingConfigError,
     NotFoundError,
@@ -60,12 +65,14 @@ import {
     SessionUser,
     setAgentToolDefinition,
     setProjectToolDefinition,
+    toolOutputToText,
     toolRenderChartArgsSchemaTransformed,
     ToolRenderChartArgsTransformed,
     toolRunQueryArgsSchemaTransformed,
     ToolRunQueryArgsTransformed,
     UnexpectedServerError,
     UserAttributeValueMap,
+    type McpStructuredResult,
     type ToolOutput,
 } from '@lightdash/common';
 // eslint-disable-next-line import/extensions
@@ -408,7 +415,6 @@ export class McpService extends BaseService {
     private async buildScopedResponse(
         context: McpProtocolContext,
         toolResult: string,
-        structuredContent?: Record<string, unknown>,
         projectUuid?: string,
     ) {
         const scopeInfo = await this.getScopeInfo(context, projectUuid);
@@ -422,9 +428,25 @@ export class McpService extends BaseService {
             });
         }
 
-        return structuredContent !== undefined
-            ? { content, structuredContent }
-            : { content };
+        return { content };
+    }
+
+    // structuredContent can only be produced via the tool's typed
+    // result.structured builder; this just appends the scope text block.
+    private async withScope<TStructuredContent>(
+        context: McpProtocolContext,
+        result: McpStructuredResult<TStructuredContent>,
+        projectUuid?: string,
+    ) {
+        const scopeInfo = await this.getScopeInfo(context, projectUuid);
+        if (!scopeInfo) return result;
+        return {
+            ...result,
+            content: [
+                ...result.content,
+                { type: 'text' as const, text: `[Scope: ${scopeInfo}]` },
+            ],
+        };
     }
 
     private static buildAgentContextResponse(agent: AiAgentWithContext) {
@@ -474,38 +496,17 @@ export class McpService extends BaseService {
         });
     }
 
-    private static toolOutputToText(output: ToolOutput): string {
-        const items = Array.isArray(output) ? output : [output];
-        return items
-            .map((item) => {
-                if (item.status === 'error') return item.error;
-                switch (item.type) {
-                    case 'json':
-                        return JSON.stringify(item.result, null, 2);
-                    case 'csv':
-                    case 'string':
-                        return item.result;
-                    default:
-                        return assertUnreachable(
-                            item,
-                            'Unknown tool output type',
-                        );
-                }
-            })
-            .join('\n');
-    }
-
     static async streamToolResult(
         result: ToolOutput | AsyncIterable<ToolOutput>,
     ) {
         if (Symbol.asyncIterator in result) {
             let out = '';
             for await (const chunk of result) {
-                out += McpService.toolOutputToText(chunk);
+                out += toolOutputToText(chunk);
             }
             return out;
         }
-        return McpService.toolOutputToText(result);
+        return toolOutputToText(result);
     }
 
     private static getMcpQueryWaitMs(
@@ -560,7 +561,7 @@ export class McpService extends BaseService {
                     queryUuid,
                     nextPollAfterMs: MCP_QUERY_POLL_INTERVAL_MS,
                     heartbeatAt,
-                },
+                } satisfies z.infer<typeof mcpRunningQueryResultSchema>,
             },
         };
     }
@@ -891,7 +892,7 @@ export class McpService extends BaseService {
                         queryUuid,
                         echartsOption: null,
                         exploreUrl,
-                    },
+                    } satisfies z.infer<typeof mcpRenderChartResultSchema>,
                 },
                 _meta: {
                     result: {
@@ -955,7 +956,7 @@ export class McpService extends BaseService {
                     queryUuid,
                     echartsOption: mcpEchartsOption ? {} : null,
                     exploreUrl,
-                },
+                } satisfies z.infer<typeof mcpRenderChartResultSchema>,
             },
             _meta: {
                 result: {
@@ -1017,7 +1018,9 @@ export class McpService extends BaseService {
                     rows,
                     fields,
                     exploreUrl,
-                },
+                } satisfies z.infer<
+                    typeof mcpQueryResultDoneMetricQueryResultSchema
+                >,
             },
         };
     }
@@ -1061,43 +1064,33 @@ export class McpService extends BaseService {
             (column) => column.reference,
         );
 
-        if (rows.length === 0) {
-            const header =
-                columns.length > 0 ? `Columns: ${columns.join(', ')}` : '';
-            return this.buildScopedResponse(
-                ctx,
-                `Query returned 0 rows.${header ? ` ${header}` : ''}`,
-                {
-                    result: {
-                        ...(includeStatus ? { queryUuid } : {}),
-                        status: 'done' as const,
-                        rows: [],
-                        columns,
-                        rowCount: 0,
-                        sqlRunnerUrl,
-                    },
-                },
-                projectUuid,
-            );
-        }
+        const header =
+            columns.length > 0 ? `Columns: ${columns.join(', ')}` : '';
+        const text =
+            rows.length === 0
+                ? `Query returned 0 rows.${header ? ` ${header}` : ''}`
+                : stringify(rows, { header: true, columns });
 
-        const csv = stringify(rows, {
-            header: true,
+        const sqlResult = {
+            status: 'done' as const,
+            rows,
             columns,
-        });
+            rowCount: rows.length,
+            sqlRunnerUrl,
+        };
+        const structuredResult = includeStatus
+            ? ({ ...sqlResult, queryUuid } satisfies z.infer<
+                  typeof mcpQueryResultDoneSqlResultSchema
+              >)
+            : (sqlResult satisfies z.infer<
+                  typeof mcpSqlQueryCompletedResultSchema
+              >);
 
-        return this.buildScopedResponse(
+        return this.withScope(
             ctx,
-            csv,
             {
-                result: {
-                    ...(includeStatus ? { queryUuid } : {}),
-                    status: 'done' as const,
-                    rows,
-                    columns,
-                    rowCount: rows.length,
-                    sqlRunnerUrl,
-                },
+                content: [{ type: 'text' as const, text }],
+                structuredContent: { result: structuredResult },
             },
             projectUuid,
         );
@@ -1115,6 +1108,7 @@ export class McpService extends BaseService {
                 title: mcpRunAiWritebackTool.title,
                 description: mcpRunAiWritebackTool.description,
                 inputSchema: mcpRunAiWritebackTool.inputSchema.shape,
+                outputSchema: mcpRunAiWritebackTool.outputSchema,
                 annotations: mcpRunAiWritebackTool.annotations,
             },
             async (args, extra) => {
@@ -1160,14 +1154,16 @@ export class McpService extends BaseService {
                             : 'AI writeback complete. The agent made no file changes, so no pull request was opened.';
                     }
 
-                    return await this.buildScopedResponse(
+                    return await this.withScope(
                         ctx,
-                        `${summary}\n\n${result.output}`,
-                        {
-                            output: result.output,
-                            exitCode: result.exitCode,
-                            prUrl: result.prUrl,
-                        },
+                        mcpRunAiWritebackTool.result.structured(
+                            `${summary}\n\n${result.output}`,
+                            {
+                                output: result.output,
+                                exitCode: result.exitCode,
+                                prUrl: result.prUrl,
+                            },
+                        ),
                         projectUuid,
                     );
                 } catch (e) {
@@ -1229,7 +1225,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -1266,7 +1261,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -1347,7 +1341,6 @@ export class McpService extends BaseService {
                     return await this.buildScopedResponse(
                         ctx,
                         await McpService.streamToolResult(result),
-                        undefined,
                         projectUuid,
                     );
                 } catch (error) {
@@ -1366,6 +1359,7 @@ export class McpService extends BaseService {
                 title: mcpFindExploresTool.title,
                 description: mcpFindExploresTool.description,
                 inputSchema: mcpFindExploresTool.inputSchema.shape,
+                outputSchema: mcpFindExploresTool.outputSchema,
                 annotations: mcpFindExploresTool.annotations,
             },
             async (args, extra) => {
@@ -1422,14 +1416,16 @@ export class McpService extends BaseService {
                           )}\n</verifiedAnswers>`
                         : '';
 
-                return this.buildScopedResponse(
+                return this.withScope(
                     ctx,
-                    `${resultText}${verifiedAnswersText}`,
-                    {
-                        ...structuredContent,
-                        relevantVerifiedAnswers:
-                            verifiedAnswerContext.relevantVerifiedAnswers,
-                    },
+                    mcpFindExploresTool.result.structured(
+                        `${resultText}${verifiedAnswersText}`,
+                        {
+                            ...structuredContent,
+                            relevantVerifiedAnswers:
+                                verifiedAnswerContext.relevantVerifiedAnswers,
+                        },
+                    ),
                     projectUuid,
                 );
             },
@@ -1441,6 +1437,7 @@ export class McpService extends BaseService {
                 title: mcpFindFieldsTool.title,
                 description: mcpFindFieldsTool.description,
                 inputSchema: mcpFindFieldsTool.inputSchema.shape,
+                outputSchema: mcpFindFieldsTool.outputSchema,
                 annotations: mcpFindFieldsTool.annotations,
             },
             async (args, extra) => {
@@ -1485,10 +1482,12 @@ export class McpService extends BaseService {
                     explore: exploreResult.data,
                 });
 
-                return this.buildScopedResponse(
+                return this.withScope(
                     ctx,
-                    formatToolJsonOutput(structuredContent),
-                    structuredContent,
+                    mcpFindFieldsTool.result.structured(
+                        formatToolJsonOutput(structuredContent),
+                        structuredContent,
+                    ),
                     projectUuid,
                 );
             },
@@ -1530,7 +1529,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -1568,7 +1566,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -1605,7 +1602,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -1873,6 +1869,7 @@ export class McpService extends BaseService {
                 title: mcpRouteAgentTool.title,
                 description: mcpRouteAgentTool.description,
                 inputSchema: mcpRouteAgentTool.inputSchema.shape,
+                outputSchema: mcpRouteAgentTool.outputSchema,
                 annotations: mcpRouteAgentTool.annotations,
             },
             async (args, extra) => {
@@ -1931,15 +1928,10 @@ export class McpService extends BaseService {
                     })),
                 };
 
-                return {
-                    content: [
-                        {
-                            type: 'text',
-                            text: JSON.stringify(structuredContent, null, 2),
-                        },
-                    ],
+                return mcpRouteAgentTool.result.structured(
+                    JSON.stringify(structuredContent, null, 2),
                     structuredContent,
-                };
+                );
             },
         );
 
@@ -2384,7 +2376,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     await McpService.streamToolResult(result),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -2555,19 +2546,30 @@ export class McpService extends BaseService {
                         queryHistory.status === QueryHistoryStatus.CANCELLED ||
                         queryHistory.status === QueryHistoryStatus.EXPIRED
                     ) {
-                        return await this.buildScopedResponse(
+                        const terminalStatus = McpService.getPollingStatus(
+                            queryHistory.status,
+                        );
+                        if (
+                            terminalStatus === 'running' ||
+                            terminalStatus === 'done'
+                        ) {
+                            throw new UnexpectedServerError(
+                                `Query ${args.queryUuid} is not in a terminal state`,
+                            );
+                        }
+                        return await this.withScope(
                             ctx,
-                            queryHistory.error ??
-                                `Query ${queryHistory.status}`,
-                            {
-                                result: {
-                                    status: McpService.getPollingStatus(
-                                        queryHistory.status,
-                                    ),
-                                    queryUuid: args.queryUuid,
-                                    error: queryHistory.error ?? null,
+                            mcpGetQueryResultTool.result.structured(
+                                queryHistory.error ??
+                                    `Query ${queryHistory.status}`,
+                                {
+                                    result: {
+                                        status: terminalStatus,
+                                        queryUuid: args.queryUuid,
+                                        error: queryHistory.error ?? null,
+                                    },
                                 },
-                            },
+                            ),
                             projectUuid,
                         );
                     }
@@ -2709,7 +2711,6 @@ export class McpService extends BaseService {
                 return this.buildScopedResponse(
                     ctx,
                     JSON.stringify(scopedVerifiedContent, null, 2),
-                    undefined,
                     projectUuid,
                 );
             },
@@ -3104,6 +3105,7 @@ export class McpService extends BaseService {
                 title: mcpListSkillsTool.title,
                 description: mcpListSkillsTool.description,
                 inputSchema: mcpListSkillsTool.inputSchema.shape,
+                outputSchema: mcpListSkillsTool.outputSchema,
                 annotations: mcpListSkillsTool.annotations,
             },
             async (_args, extra) => {
@@ -3111,10 +3113,12 @@ export class McpService extends BaseService {
                 this.trackToolCall(ctx, McpToolName.LIST_SKILLS);
 
                 const skills = await this.aiAgentToolsService.listMcpSkills();
-                return this.buildScopedResponse(
+                return this.withScope(
                     ctx,
-                    JSON.stringify({ skills }, null, 2),
-                    { skills },
+                    mcpListSkillsTool.result.structured(
+                        JSON.stringify({ skills }, null, 2),
+                        { skills },
+                    ),
                 );
             },
         );
@@ -3125,6 +3129,7 @@ export class McpService extends BaseService {
                 title: mcpReadSkillTool.title,
                 description: mcpReadSkillTool.description,
                 inputSchema: mcpReadSkillTool.inputSchema.shape,
+                outputSchema: mcpReadSkillTool.outputSchema,
                 annotations: mcpReadSkillTool.annotations,
             },
             async (args, extra) => {
@@ -3141,10 +3146,10 @@ export class McpService extends BaseService {
                 }
                 const { skill, body } = result;
 
-                return this.buildScopedResponse(ctx, body, {
-                    skill,
-                    body,
-                });
+                return this.withScope(
+                    ctx,
+                    mcpReadSkillTool.result.structured(body, { skill, body }),
+                );
             },
         );
 
@@ -3154,6 +3159,7 @@ export class McpService extends BaseService {
                 title: mcpReadSkillResourceTool.title,
                 description: mcpReadSkillResourceTool.description,
                 inputSchema: mcpReadSkillResourceTool.inputSchema.shape,
+                outputSchema: mcpReadSkillResourceTool.outputSchema,
                 annotations: mcpReadSkillResourceTool.annotations,
             },
             async (args, extra) => {
@@ -3168,11 +3174,14 @@ export class McpService extends BaseService {
                     );
                 }
 
-                return this.buildScopedResponse(ctx, result.body, {
-                    skill: result.skill,
-                    resource: result.resource,
-                    body: result.body,
-                });
+                return this.withScope(
+                    ctx,
+                    mcpReadSkillResourceTool.result.structured(result.body, {
+                        skill: result.skill,
+                        resource: result.resource,
+                        body: result.body,
+                    }),
+                );
             },
         );
     }

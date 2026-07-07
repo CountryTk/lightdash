@@ -8,6 +8,7 @@ import {
 } from './McpSchemaCompatLayer';
 import {
     createMcpToolResultBuilders,
+    defaultAgentToModelOutput,
     resolveDescription,
 } from './toolDefinitionUtils';
 
@@ -58,15 +59,28 @@ export type ToolOutputItem =
 
 export type ToolOutput = ToolOutputItem | ToolOutputItem[];
 
-export type StandardAgentToolOutput = ToolOutput;
-
 export type ToolMeta = Record<string, unknown>;
 
 export type ToolInputSchema = z.ZodObject<z.ZodRawShape>;
 export type ToolTransformedInputSchema<
     TInput extends ToolInputSchema = ToolInputSchema,
 > = z.ZodType<unknown> & { readonly __inputSchema?: TInput };
-export type ToolOutputSchema = z.ZodType<ToolOutput>;
+
+// MCP requires structuredContent (and its advertised schema) to be a single
+// object, so the payload schema is object-shaped rather than the envelope union.
+export type ToolStructuredContentSchema = z.ZodType<ToolJsonValue>;
+
+export type ToolOutputSchema = z.ZodType<ToolOutput> & {
+    structuredContentSchema: ToolStructuredContentSchema | undefined;
+};
+
+type StructuredContentSchemaOf<TOutputSchema extends ToolOutputSchema> =
+    TOutputSchema['structuredContentSchema'];
+
+type StructuredContentOf<TOutputSchema extends ToolOutputSchema> =
+    StructuredContentSchemaOf<TOutputSchema> extends ToolStructuredContentSchema
+        ? z.infer<StructuredContentSchemaOf<TOutputSchema>>
+        : never;
 
 export type AgentToolConfig = {
     toModelOutput: AgentToModelOutput<ToolOutput>;
@@ -121,13 +135,19 @@ export type McpToolView<
     TInput extends ToolInputSchema,
     TOutputSchema extends ToolOutputSchema,
     TMcpName extends string = string,
-> = McpToolViewBase<TName, TInput, z.infer<TOutputSchema>, TMcpName> & {
-    outputSchema: TOutputSchema;
+> = McpToolViewBase<
+    TName,
+    TInput,
+    StructuredContentOf<TOutputSchema>,
+    TMcpName
+> & {
+    outputSchema: StructuredContentSchemaOf<TOutputSchema>;
 };
 
 export type AgentOnlyAvailability = {
     runtime: 'agent';
-    agent: AgentToolConfig;
+    // Config object with a sensible default: omit to use defaultAgentToModelOutput
+    agent?: AgentToolConfig;
 };
 
 export type McpOnlyAvailability<TMcpName extends string = string> = {
@@ -137,7 +157,7 @@ export type McpOnlyAvailability<TMcpName extends string = string> = {
 
 export type AgentAndMcpAvailability<TMcpName extends string = string> = {
     runtime: 'both';
-    agent: AgentToolConfig;
+    agent?: AgentToolConfig;
     mcp: McpToolConfig<TMcpName>;
 };
 
@@ -358,7 +378,7 @@ export function defineTool<
         def.inputSchemaTransformed ?? def.inputSchema;
 
     const buildAiSdkView = (
-        agentConfig: AgentToolConfig,
+        agentConfig: AgentToolConfig | undefined,
     ): Pick<
         Tool<z.infer<TInput>, ToolOutput>,
         'title' | 'description' | 'inputSchema' | 'outputSchema'
@@ -366,9 +386,11 @@ export function defineTool<
         toModelOutput: NonNullable<Tool<unknown, ToolOutput>['toModelOutput']>;
         build(args: AiSdkBuildArgs<TInput>): Tool<z.infer<TInput>, ToolOutput>;
     } => {
+        const agentToModelOutput =
+            agentConfig?.toModelOutput ?? defaultAgentToModelOutput;
         const toModelOutput: NonNullable<
             Tool<unknown, ToolOutput>['toModelOutput']
-        > = ({ output }) => agentConfig.toModelOutput({ output });
+        > = ({ output }) => agentToModelOutput({ output });
 
         const aiSdkToolDefinition = {
             title: def.title,
@@ -397,9 +419,11 @@ export function defineTool<
         description: resolveDescription(def.description, mcpConfig.name),
         inputSchema: createMcpCompatibleInputSchema(def.inputSchema),
         annotations: mcpConfig.annotations,
-        outputSchema: def.outputSchema,
+        outputSchema: def.outputSchema.structuredContentSchema,
         meta: def.meta,
-        result: createMcpToolResultBuilders<z.infer<TOutputSchema>>(),
+        result: createMcpToolResultBuilders<
+            StructuredContentOf<TOutputSchema>
+        >(),
     });
 
     const base = {

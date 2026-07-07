@@ -7,36 +7,19 @@ import {
 } from './defineTool';
 import {
     agentToolNames,
+    buildToolOutputSchema,
     generateVisualizationToolDefinition,
     mcpToolDefinitions,
-    mcpToolNames,
     runQueryToolDefinition,
 } from './tools';
 import { ToolNameSchema } from './visualizations';
 
-const outputItemSchema = z.union([
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('json'),
-        result: z.object({}).passthrough(),
-    }),
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('csv'),
-        result: z.string(),
-    }),
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('string'),
-        result: z.string(),
-    }),
-    z.object({
-        status: z.literal('error'),
-        error: z.string(),
-    }),
-]);
+const structuredContentSchema = z.object({ count: z.number() });
 
-const outputSchema = z.union([outputItemSchema, z.array(outputItemSchema)]);
+const outputSchema = buildToolOutputSchema();
+const outputSchemaWithStructuredContent = buildToolOutputSchema(
+    structuredContentSchema,
+);
 
 const toModelOutput: AgentToModelOutput<ToolOutput> = ({ output }) => {
     const items = Array.isArray(output) ? output : [output];
@@ -113,6 +96,40 @@ describe('defineTool', () => {
         expect(builtTool.execute).toBeDefined();
     });
 
+    it('defaults toModelOutput when no agent config is provided', () => {
+        const tool = defineTool({
+            name: 'defaultedAgentTool',
+            title: 'Defaulted agent tool',
+            description: 'Sample',
+            availability: { runtime: 'agent' },
+            inputSchema: z.object({}),
+            outputSchema,
+        });
+
+        const agentView = tool.for('ai-sdk');
+        expect(
+            agentView.toModelOutput({
+                toolCallId: 'tool-call-1',
+                input: {},
+                output: { status: 'error', error: 'Nope' },
+            }),
+        ).toEqual({ type: 'error-text', value: 'Nope' });
+        expect(
+            agentView.toModelOutput({
+                toolCallId: 'tool-call-2',
+                input: {},
+                output: {
+                    status: 'success',
+                    type: 'json',
+                    result: { count: 1 },
+                },
+            }),
+        ).toEqual({
+            type: 'text',
+            value: JSON.stringify({ count: 1 }, null, 2),
+        });
+    });
+
     it('builds agent validation and keeps MCP input schemas ref-free', () => {
         const sharedSchema = z.object({ value: z.string() });
         const input = {
@@ -185,11 +202,11 @@ describe('defineTool', () => {
                 },
             },
             inputSchema: z.object({}),
-            outputSchema,
+            outputSchema: outputSchemaWithStructuredContent,
         });
 
         const mcpView = tool.for('mcp');
-        expect(mcpView.outputSchema).toBe(outputSchema);
+        expect(mcpView.outputSchema).toBe(structuredContentSchema);
         expect(mcpView.result.text('Done')).toEqual({
             content: [{ type: 'text', text: 'Done' }],
         });
@@ -197,20 +214,29 @@ describe('defineTool', () => {
             isError: true,
             content: [{ type: 'text', text: 'Bad' }],
         });
-        expect(
-            mcpView.result.structured('Counted', {
-                status: 'success',
-                type: 'json',
-                result: { count: 1 },
-            }),
-        ).toEqual({
+        expect(mcpView.result.structured('Counted', { count: 1 })).toEqual({
             content: [{ type: 'text', text: 'Counted' }],
-            structuredContent: {
-                status: 'success',
-                type: 'json',
-                result: { count: 1 },
-            },
+            structuredContent: { count: 1 },
         });
+    });
+
+    it('omits the MCP output schema when the tool has no structured content', () => {
+        const tool = defineTool({
+            name: 'textOnlyMcpTool',
+            title: 'Text-only MCP tool',
+            description: 'Sample',
+            availability: {
+                runtime: 'mcp',
+                mcp: {
+                    name: 'text_only_mcp_tool',
+                    annotations: mcpAnnotations,
+                },
+            },
+            inputSchema: z.object({}),
+            outputSchema,
+        });
+
+        expect(tool.for('mcp').outputSchema).toBeUndefined();
     });
 
     it('resolves descriptions with the runtime-specific name', () => {
@@ -234,14 +260,26 @@ describe('defineTool', () => {
         expect(tool.for('mcp').description).toBe('Call sample_tool');
     });
 
-    it('keeps MCP output schemas available for all MCP tools', () => {
+    it('advertises MCP output schemas exactly for the structured-content tools', () => {
         const structuredMcpToolNames = mcpToolDefinitions
             .map((tool) => tool.for('mcp'))
-            .filter((tool) => 'outputSchema' in tool)
+            .filter((tool) => tool.outputSchema !== undefined)
             .map((tool) => tool.name)
             .sort();
 
-        expect(structuredMcpToolNames).toEqual([...mcpToolNames].sort());
+        expect(structuredMcpToolNames).toEqual([
+            'find_explores',
+            'find_fields',
+            'get_query_result',
+            'list_skills',
+            'read_skill',
+            'read_skill_resource',
+            'render_chart',
+            'route_agent',
+            'run_ai_writeback',
+            'run_metric_query',
+            'run_sql',
+        ]);
     });
 
     it('keeps ToolNameSchema aligned with agent-available definitions', () => {

@@ -5,10 +5,8 @@ import {
     type McpStructuredResult,
     type McpTextResult,
     type McpToolResultBuilders,
-    type StandardAgentToolOutput,
     type ToolDescription,
     type ToolOutput,
-    type ToolRuntime,
 } from './defineTool';
 
 export const resolveDescription = (
@@ -17,19 +15,7 @@ export const resolveDescription = (
 ): string =>
     typeof description === 'function' ? description(runtimeName) : description;
 
-export const assertAvailable = (
-    name: string,
-    availability: readonly ToolRuntime[],
-    runtime: ToolRuntime,
-): void => {
-    if (!availability.includes(runtime)) {
-        throw new Error(
-            `Tool "${name}" is not available in the ${runtime} runtime`,
-        );
-    }
-};
-
-const getToolOutputText = (output: ToolOutput): string => {
+export const toolOutputToText = (output: ToolOutput): string => {
     const items = Array.isArray(output) ? output : [output];
     return items
         .map((item) => {
@@ -47,16 +33,16 @@ const getToolOutputText = (output: ToolOutput): string => {
         .join('\n');
 };
 
-const hasToolOutputError = (output: ToolOutput): boolean =>
+export const hasToolOutputError = (output: ToolOutput): boolean =>
     Array.isArray(output)
         ? output.some((item) => item.status === 'error')
         : output.status === 'error';
 
-export const defaultAgentToModelOutput: AgentToModelOutput<
-    StandardAgentToolOutput
-> = ({ output }) => ({
+export const defaultAgentToModelOutput: AgentToModelOutput<ToolOutput> = ({
+    output,
+}) => ({
     type: hasToolOutputError(output) ? 'error-text' : 'text',
-    value: getToolOutputText(output),
+    value: toolOutputToText(output),
 });
 
 const text = (textContent: string): McpTextResult => ({

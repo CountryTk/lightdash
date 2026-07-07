@@ -1,9 +1,9 @@
 import {
-    assertUnreachable,
     buildRunSqlDescription,
     createToolRunSqlArgsSchema,
     isSlackPrompt,
     runSqlToolDefinition,
+    toolOutputToText,
     type AnyType,
     type ToolOutputItem,
 } from '@lightdash/common';
@@ -59,22 +59,6 @@ const INFORMATION_SCHEMA = /\binformation_schema\b/i;
 const PREVIEW_ROW_LIMIT = 50;
 const SLACK_INLINE_ROW_LIMIT = 10;
 const LARGE_RESULT_THRESHOLD = 25;
-
-const serializeToolOutputItem = (output: ToolOutputItem): string => {
-    if (output.status === 'error') {
-        return output.error;
-    }
-
-    switch (output.type) {
-        case 'json':
-            return JSON.stringify(output.result, null, 2);
-        case 'csv':
-        case 'string':
-            return output.result;
-        default:
-            return assertUnreachable(output, 'Unknown tool output type');
-    }
-};
 
 const validateSelectOnly = (sql: string) => {
     const stripped = stripCommentsAndStrings(sql);
@@ -188,7 +172,7 @@ export const getRunSql = ({
                             promptUuid: prompt.promptUuid,
                             toolCallId,
                             toolName: 'runSql',
-                            result: serializeToolOutputItem(output),
+                            result: toolOutputToText(output),
                             metadata: output.metadata,
                         },
                     ]).catch(() => {

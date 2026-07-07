@@ -1,19 +1,19 @@
 import { z } from 'zod';
-import assertUnreachable from '../../../../utils/assertUnreachable';
 import {
     MCP_TOOL_RUN_AI_WRITEBACK_DESCRIPTION,
     mcpRunAiWritebackArgsSchema,
+    mcpRunAiWritebackStructuredOutputSchema,
 } from '../../../aiWriteback/types';
 import {
     defineTool,
     type AgentAndMcpAvailability,
     type AgentOnlyAvailability,
-    type AgentToModelOutput,
     type McpOnlyAvailability,
     type McpToolAnnotations,
     type ToolDefinition,
     type ToolJsonValue,
     type ToolOutput,
+    type ToolStructuredContentSchema,
 } from '../defineTool';
 import {
     MCP_TOOL_LIST_EXPLORES_DESCRIPTION,
@@ -28,8 +28,11 @@ import {
     TOOL_LOAD_SKILL_DESCRIPTION_MCP,
     TOOL_LOAD_SKILL_RESOURCE_DESCRIPTION,
     toolListSkillsArgsSchema,
+    toolListSkillsOutputSchema,
     toolLoadSkillMcpArgsSchema,
+    toolLoadSkillOutputSchemaMcp,
     toolLoadSkillResourceArgsSchema,
+    toolLoadSkillResourceOutputSchema,
 } from './toolBuiltInSkillArgs';
 import {
     TOOL_CLOSE_PULL_REQUEST_DESCRIPTION,
@@ -92,10 +95,12 @@ import {
     toolFindDashboardsArgsSchema,
 } from './toolFindDashboardsArgs';
 import {
+    findExploresResultSchema,
     TOOL_FIND_EXPLORES_DESCRIPTION,
     toolFindExploresArgsSchemaV3,
 } from './toolFindExploresArgs';
 import {
+    findFieldsResultSchema,
     TOOL_FIND_FIELDS_DESCRIPTION,
     toolFindFieldsArgsSchema,
 } from './toolFindFieldsArgs';
@@ -171,6 +176,12 @@ import {
     TOOL_PROPOSE_CHANGE_DESCRIPTION,
     toolProposeChangeArgsSchema,
 } from './toolProposeChangeArgs';
+import {
+    mcpGetQueryResultStructuredOutputSchema,
+    mcpRenderChartStructuredOutputSchema,
+    mcpRunMetricQueryStructuredOutputSchema,
+    mcpRunSqlStructuredOutputSchema,
+} from './toolQueryResultSchemas';
 import {
     TOOL_READ_CONTENT_DESCRIPTION,
     toolReadContentArgsSchema,
@@ -288,44 +299,53 @@ const toolOutputItemSchema = z.union([
     }),
 ]);
 
-const toolOutputSchema: z.ZodType<ToolOutput> = z.union([
-    toolOutputItemSchema,
-    z.array(toolOutputItemSchema),
-]);
-
-const getToolOutputText = (output: ToolOutput): string => {
-    const items = Array.isArray(output) ? output : [output];
-    return items
-        .map((item) => {
-            if (item.status === 'error') return item.error;
-            switch (item.type) {
-                case 'json':
-                    return JSON.stringify(item.result, null, 2);
-                case 'csv':
-                case 'string':
-                    return item.result;
-                default:
-                    return assertUnreachable(item, 'Unknown tool output type');
-            }
-        })
-        .join('\n');
+// The envelope stays loose at runtime (json results are passthrough); the
+// structured-content schema is the MCP-facing contract: it is advertised in
+// tools/list and the SDK validates every structuredContent against it.
+export function buildToolOutputSchema(): z.ZodType<ToolOutput> & {
+    structuredContentSchema: undefined;
 };
+export function buildToolOutputSchema<
+    TStructured extends ToolStructuredContentSchema,
+>(
+    structuredContentSchema: TStructured,
+): z.ZodType<ToolOutput> & { structuredContentSchema: TStructured };
+export function buildToolOutputSchema<
+    TStructured extends ToolStructuredContentSchema,
+>(structuredContentSchema?: TStructured) {
+    const envelopeSchema: z.ZodType<ToolOutput> = z.union([
+        toolOutputItemSchema,
+        z.array(toolOutputItemSchema),
+    ]);
+    return Object.assign(envelopeSchema, { structuredContentSchema });
+}
 
-const hasToolOutputError = (output: ToolOutput): boolean =>
-    Array.isArray(output)
-        ? output.some((item) => item.status === 'error')
-        : output.status === 'error';
-
-const defaultToolToModelOutput: AgentToModelOutput<ToolOutput> = ({
-    output,
-}) => ({
-    type: hasToolOutputError(output) ? 'error-text' : 'text',
-    value: getToolOutputText(output),
-});
+export const toolOutputSchema = buildToolOutputSchema();
 
 const routeAgentArgsSchema = z.object({
     prompt: z.string(),
     projectUuid: z.string().optional(),
+});
+
+const routeAgentStructuredOutputSchema = z.object({
+    agentUuid: z.string(),
+    agentName: z.string(),
+    agentDescription: z.string().nullable(),
+    agentTags: z.array(z.string()).nullable(),
+    agentSpaceAccess: z.array(z.string()),
+    agentProjectUuid: z.string(),
+    explores: z.array(z.string()),
+    verifiedQuestions: z.array(z.string()),
+    instruction: z.string().nullable(),
+    confidence: z.enum(['high', 'medium', 'low']),
+    reasoning: z.string(),
+    candidates: z.array(
+        z.object({
+            agentUuid: z.string(),
+            name: z.string(),
+            description: z.string().nullable(),
+        }),
+    ),
 });
 
 const setProjectArgsSchema = z.object({
@@ -341,11 +361,15 @@ const setAgentArgsSchema = z.object({
     agentUuid: z.string(),
 });
 
+const findExploresOutputSchema = buildToolOutputSchema(
+    findExploresResultSchema,
+);
+
 export const findExploresToolDefinition: ToolDefinition<
     'findExplores',
     typeof toolFindExploresArgsSchemaV3,
     typeof toolFindExploresArgsSchemaV3,
-    typeof toolOutputSchema,
+    typeof findExploresOutputSchema,
     AgentAndMcpAvailability<'find_explores'>
 > = defineTool({
     name: 'findExplores',
@@ -353,21 +377,22 @@ export const findExploresToolDefinition: ToolDefinition<
     description: TOOL_FIND_EXPLORES_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'find_explores',
             annotations: readOnlyAnnotations,
         },
     },
     inputSchema: toolFindExploresArgsSchemaV3,
-    outputSchema: toolOutputSchema,
+    outputSchema: findExploresOutputSchema,
 });
+
+const findFieldsOutputSchema = buildToolOutputSchema(findFieldsResultSchema);
 
 export const findFieldsToolDefinition: ToolDefinition<
     'findFields',
     typeof toolFindFieldsArgsSchema,
     typeof toolFindFieldsArgsSchema,
-    typeof toolOutputSchema,
+    typeof findFieldsOutputSchema,
     AgentAndMcpAvailability<'find_fields'>
 > = defineTool({
     name: 'findFields',
@@ -375,14 +400,13 @@ export const findFieldsToolDefinition: ToolDefinition<
     description: TOOL_FIND_FIELDS_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'find_fields',
             annotations: readOnlyAnnotations,
         },
     },
     inputSchema: toolFindFieldsArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: findFieldsOutputSchema,
 });
 
 export const searchSemanticLayerToolDefinition: ToolDefinition<
@@ -397,10 +421,7 @@ export const searchSemanticLayerToolDefinition: ToolDefinition<
     description: TOOL_SEARCH_SEMANTIC_LAYER_DESCRIPTION,
     // Agent-only for now: the tool is gated by FeatureFlags.SearchSemanticLayer
     // on the agent ToolSet, so we don't expose it on the (un-gated) MCP surface.
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolSearchSemanticLayerArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -415,10 +436,7 @@ export const analyzeFieldImpactToolDefinition: ToolDefinition<
     name: 'analyzeFieldImpact',
     title: 'Analyze field impact',
     description: TOOL_ANALYZE_FIELD_IMPACT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolAnalyzeFieldImpactArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -435,7 +453,6 @@ export const findContentToolDefinition: ToolDefinition<
     description: TOOL_FIND_CONTENT_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'find_content',
             annotations: readOnlyAnnotations,
@@ -457,7 +474,6 @@ export const searchFieldValuesToolDefinition: ToolDefinition<
     description: TOOL_SEARCH_FIELD_VALUES_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'search_field_values',
             annotations: readOnlyAnnotations,
@@ -477,20 +493,21 @@ export const generateVisualizationToolDefinition: ToolDefinition<
     name: 'generateVisualization',
     title: 'Generate visualization',
     description: TOOL_RUN_QUERY_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolRunQueryArgsSchema,
     inputSchemaTransformed: toolRunQueryArgsSchemaTransformed,
     outputSchema: toolOutputSchema,
 });
 
+const runQueryOutputSchema = buildToolOutputSchema(
+    mcpRunMetricQueryStructuredOutputSchema,
+);
+
 export const runQueryToolDefinition: ToolDefinition<
     'runQuery',
     typeof toolRunQueryArgsSchema,
     typeof toolRunQueryArgsSchemaTransformed,
-    typeof toolOutputSchema,
+    typeof runQueryOutputSchema,
     AgentAndMcpAvailability<'run_metric_query'>
 > = defineTool({
     name: 'runQuery',
@@ -498,7 +515,6 @@ export const runQueryToolDefinition: ToolDefinition<
     description: TOOL_RUN_QUERY_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'run_metric_query',
             annotations: readOnlyAnnotations,
@@ -506,14 +522,18 @@ export const runQueryToolDefinition: ToolDefinition<
     },
     inputSchema: toolRunQueryArgsSchema,
     inputSchemaTransformed: toolRunQueryArgsSchemaTransformed,
-    outputSchema: toolOutputSchema,
+    outputSchema: runQueryOutputSchema,
 });
+
+const runSqlOutputSchema = buildToolOutputSchema(
+    mcpRunSqlStructuredOutputSchema,
+);
 
 export const runSqlToolDefinition: ToolDefinition<
     'runSql',
     typeof toolRunSqlArgsSchema,
     typeof toolRunSqlArgsSchema,
-    typeof toolOutputSchema,
+    typeof runSqlOutputSchema,
     AgentAndMcpAvailability<'run_sql'>
 > = defineTool({
     name: 'runSql',
@@ -524,21 +544,24 @@ export const runSqlToolDefinition: ToolDefinition<
     ),
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'run_sql',
             annotations: readOnlyAnnotations,
         },
     },
     inputSchema: toolRunSqlArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: runSqlOutputSchema,
 });
+
+const getQueryResultOutputSchema = buildToolOutputSchema(
+    mcpGetQueryResultStructuredOutputSchema,
+);
 
 export const getQueryResultToolDefinition: ToolDefinition<
     'getQueryResult',
     typeof toolGetQueryResultArgsSchema,
     typeof toolGetQueryResultArgsSchema,
-    typeof toolOutputSchema,
+    typeof getQueryResultOutputSchema,
     McpOnlyAvailability<'get_query_result'>
 > = defineTool({
     name: 'getQueryResult',
@@ -552,14 +575,18 @@ export const getQueryResultToolDefinition: ToolDefinition<
         },
     },
     inputSchema: toolGetQueryResultArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: getQueryResultOutputSchema,
 });
+
+const renderChartOutputSchema = buildToolOutputSchema(
+    mcpRenderChartStructuredOutputSchema,
+);
 
 export const renderChartToolDefinition: ToolDefinition<
     'renderChart',
     typeof toolRenderChartArgsSchema,
     typeof toolRenderChartArgsSchemaTransformed,
-    typeof toolOutputSchema,
+    typeof renderChartOutputSchema,
     McpOnlyAvailability<'render_chart'>
 > = defineTool({
     name: 'renderChart',
@@ -574,7 +601,7 @@ export const renderChartToolDefinition: ToolDefinition<
     },
     inputSchema: toolRenderChartArgsSchema,
     inputSchemaTransformed: toolRenderChartArgsSchemaTransformed,
-    outputSchema: toolOutputSchema,
+    outputSchema: renderChartOutputSchema,
 });
 
 /** @deprecated Legacy CSV-only metric query tool. */
@@ -588,10 +615,7 @@ export const runMetricQueryToolDefinition: ToolDefinition<
     name: 'runMetricQuery',
     title: 'Run metric query',
     description: TOOL_RUN_METRIC_QUERY_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolRunMetricQueryArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -606,10 +630,7 @@ export const discoverFieldsToolDefinition: ToolDefinition<
     name: 'discoverFields',
     title: 'Discover fields',
     description: DISCOVER_FIELDS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: discoverFieldsInputSchema,
     outputSchema: toolOutputSchema,
 });
@@ -624,10 +645,7 @@ export const grepFieldsToolDefinition: ToolDefinition<
     name: 'grepFields',
     title: 'Search fields',
     description: GREP_FIELDS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: grepFieldsInputSchema,
     outputSchema: toolOutputSchema,
 });
@@ -642,10 +660,7 @@ export const getMetadataToolDefinition: ToolDefinition<
     name: 'getMetadata',
     title: 'Get metadata',
     description: GET_METADATA_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: getMetadataInputSchema,
     outputSchema: toolOutputSchema,
 });
@@ -660,10 +675,7 @@ export const generateDashboardToolDefinition: ToolDefinition<
     name: 'generateDashboard',
     title: 'Generate dashboard',
     description: TOOL_DASHBOARD_V2_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolDashboardV2ArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -679,10 +691,7 @@ export const generateDashboardV1ToolDefinition: ToolDefinition<
     name: 'generateDashboard',
     title: 'Generate dashboard',
     description: TOOL_DASHBOARD_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolDashboardArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -697,10 +706,7 @@ export const generateUuidsToolDefinition: ToolDefinition<
     name: 'generateUuids',
     title: 'Generate UUIDs',
     description: TOOL_GENERATE_UUIDS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGenerateUuidsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -715,10 +721,7 @@ export const generateHashesToolDefinition: ToolDefinition<
     name: 'generateHashes',
     title: 'Generate hashes',
     description: TOOL_GENERATE_HASHES_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGenerateHashesArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -733,10 +736,7 @@ export const getDashboardChartsToolDefinition: ToolDefinition<
     name: 'getDashboardCharts',
     title: 'Get dashboard charts',
     description: TOOL_GET_DASHBOARD_CHARTS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGetDashboardChartsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -753,7 +753,6 @@ export const readContentToolDefinition: ToolDefinition<
     description: TOOL_READ_CONTENT_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'read_content',
             annotations: readOnlyAnnotations,
@@ -775,7 +774,6 @@ export const editContentToolDefinition: ToolDefinition<
     description: TOOL_EDIT_CONTENT_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'edit_content',
             annotations: writeAnnotations,
@@ -797,7 +795,6 @@ export const createContentToolDefinition: ToolDefinition<
     description: TOOL_CREATE_CONTENT_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'create_content',
             annotations: writeAnnotations,
@@ -817,10 +814,7 @@ export const runContentQueryToolDefinition: ToolDefinition<
     name: 'runContentQuery',
     title: 'Run content query',
     description: TOOL_RUN_CONTENT_QUERY_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolRunContentQueryArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -837,7 +831,6 @@ export const listContentToolDefinition: ToolDefinition<
     description: TOOL_LIST_CONTENT_DESCRIPTION,
     availability: {
         runtime: 'both',
-        agent: { toModelOutput: defaultToolToModelOutput },
         mcp: {
             name: 'list_content',
             annotations: readOnlyAnnotations,
@@ -857,10 +850,7 @@ export const improveContextToolDefinition: ToolDefinition<
     name: 'improveContext',
     title: 'Improve context',
     description: TOOL_IMPROVE_CONTEXT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolImproveContextArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -875,10 +865,7 @@ export const listProjectsToolDefinition: ToolDefinition<
     name: 'listProjects',
     title: 'List projects',
     description: TOOL_LIST_PROJECTS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolListProjectsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -893,10 +880,7 @@ export const getProjectInfoToolDefinition: ToolDefinition<
     name: 'getProjectInfo',
     title: 'Get project info',
     description: TOOL_GET_PROJECT_INFO_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGetProjectInfoArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -911,10 +895,7 @@ export const loadSkillToolDefinition: ToolDefinition<
     name: 'loadSkill',
     title: 'Load skill',
     description: TOOL_LOAD_SKILL_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolLoadSkillArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -929,10 +910,7 @@ export const loadProjectContextToolDefinition: ToolDefinition<
     name: 'loadProjectContext',
     title: 'Load project context',
     description: TOOL_LOAD_PROJECT_CONTEXT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolLoadProjectContextArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -947,10 +925,7 @@ export const proposeChangeToolDefinition: ToolDefinition<
     name: 'proposeChange',
     title: 'Propose change',
     description: TOOL_PROPOSE_CHANGE_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolProposeChangeArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -965,10 +940,7 @@ export const editDbtProjectToolDefinition: ToolDefinition<
     name: 'editDbtProject',
     title: 'Edit dbt project',
     description: TOOL_EDIT_DBT_PROJECT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolEditDbtProjectArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -983,10 +955,7 @@ export const editProjectContextToolDefinition: ToolDefinition<
     name: 'editProjectContext',
     title: 'Edit project context',
     description: TOOL_EDIT_PROJECT_CONTEXT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolEditProjectContextArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1001,10 +970,7 @@ export const editRepoToolDefinition: ToolDefinition<
     name: 'editRepo',
     title: 'Edit repository',
     description: TOOL_EDIT_REPO_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolEditRepoArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1019,10 +985,7 @@ export const syncDbtProjectToolDefinition: ToolDefinition<
     name: 'syncDbtProject',
     title: 'Sync dbt project',
     description: TOOL_SYNC_DBT_PROJECT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolSyncDbtProjectArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1037,10 +1000,7 @@ export const exploreRepoToolDefinition: ToolDefinition<
     name: 'exploreRepo',
     title: 'Explore repository',
     description: TOOL_EXPLORE_REPO_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolExploreRepoArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1055,10 +1015,7 @@ export const discoverReposToolDefinition: ToolDefinition<
     name: 'discoverRepos',
     title: 'Discover repositories',
     description: TOOL_DISCOVER_REPOS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolDiscoverReposArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1073,10 +1030,7 @@ export const listWorkstreamsToolDefinition: ToolDefinition<
     name: 'listWorkstreams',
     title: 'List pull requests',
     description: TOOL_LIST_WORKSTREAMS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolListWorkstreamsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1091,10 +1045,7 @@ export const closePullRequestToolDefinition: ToolDefinition<
     name: 'closePullRequest',
     title: 'Close pull request',
     description: TOOL_CLOSE_PULL_REQUEST_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolClosePullRequestArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1109,10 +1060,7 @@ export const getPullRequestDiffToolDefinition: ToolDefinition<
     name: 'getPullRequestDiff',
     title: 'Read pull request diff',
     description: TOOL_GET_PULL_REQUEST_DIFF_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGetPullRequestDiffArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1127,10 +1075,7 @@ export const setupPreviewDeployToolDefinition: ToolDefinition<
     name: 'setupPreviewDeploy',
     title: 'Set up preview deploys',
     description: TOOL_SETUP_PREVIEW_DEPLOY_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolSetupPreviewDeployArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1145,10 +1090,7 @@ export const runSavedChartToolDefinition: ToolDefinition<
     name: 'runSavedChart',
     title: 'Run saved chart',
     description: TOOL_RUN_SAVED_CHART_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolRunSavedChartArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1163,10 +1105,7 @@ export const listWarehouseTablesToolDefinition: ToolDefinition<
     name: 'listWarehouseTables',
     title: 'List warehouse tables',
     description: TOOL_LIST_WAREHOUSE_TABLES_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolListWarehouseTablesArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1181,10 +1120,7 @@ export const describeWarehouseTableToolDefinition: ToolDefinition<
     name: 'describeWarehouseTable',
     title: 'Describe warehouse table',
     description: TOOL_DESCRIBE_WAREHOUSE_TABLE_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolDescribeWarehouseTableArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1199,10 +1135,7 @@ export const listKnowledgeDocumentsToolDefinition: ToolDefinition<
     name: 'listKnowledgeDocuments',
     title: 'List knowledge documents',
     description: TOOL_LIST_KNOWLEDGE_DOCUMENTS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolListKnowledgeDocumentsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1217,10 +1150,7 @@ export const getKnowledgeDocumentContentToolDefinition: ToolDefinition<
     name: 'getKnowledgeDocumentContent',
     title: 'Get knowledge document content',
     description: TOOL_GET_KNOWLEDGE_DOCUMENT_CONTENT_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolGetKnowledgeDocumentContentArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1235,10 +1165,7 @@ export const readPinnedThreadToolDefinition: ToolDefinition<
     name: 'readPinnedThread',
     title: 'Read pinned conversation',
     description: TOOL_READ_PINNED_THREAD_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolReadPinnedThreadArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1254,10 +1181,7 @@ export const findChartsToolDefinition: ToolDefinition<
     name: 'findCharts',
     title: 'Find charts',
     description: TOOL_FIND_CHARTS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolFindChartsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1273,10 +1197,7 @@ export const findDashboardsToolDefinition: ToolDefinition<
     name: 'findDashboards',
     title: 'Find dashboards',
     description: TOOL_FIND_DASHBOARDS_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolFindDashboardsArgsSchema,
     outputSchema: toolOutputSchema,
 });
@@ -1292,10 +1213,7 @@ export const generateBarVizConfigToolDefinition: ToolDefinition<
     name: 'generateBarVizConfig',
     title: 'Generate bar visualization config',
     description: TOOL_VERTICAL_BAR_VIZ_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolVerticalBarArgsSchema,
     inputSchemaTransformed: toolVerticalBarArgsSchemaTransformed,
     outputSchema: toolOutputSchema,
@@ -1312,10 +1230,7 @@ export const generateTableVizConfigToolDefinition: ToolDefinition<
     name: 'generateTableVizConfig',
     title: 'Generate table visualization config',
     description: TOOL_TABLE_VIZ_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolTableVizArgsSchema,
     inputSchemaTransformed: toolTableVizArgsSchemaTransformed,
     outputSchema: toolOutputSchema,
@@ -1332,10 +1247,7 @@ export const generateTimeSeriesVizConfigToolDefinition: ToolDefinition<
     name: 'generateTimeSeriesVizConfig',
     title: 'Generate time series visualization config',
     description: TOOL_TIME_SERIES_VIZ_DESCRIPTION,
-    availability: {
-        runtime: 'agent',
-        agent: { toModelOutput: defaultToolToModelOutput },
-    },
+    availability: { runtime: 'agent' },
     inputSchema: toolTimeSeriesArgsSchema,
     inputSchemaTransformed: toolTimeSeriesArgsSchemaTransformed,
     outputSchema: toolOutputSchema,
@@ -1383,11 +1295,15 @@ export const listExploresToolDefinition: ToolDefinition<
     outputSchema: toolOutputSchema,
 });
 
+const listSkillsOutputSchema = buildToolOutputSchema(
+    toolListSkillsOutputSchema,
+);
+
 export const listSkillsToolDefinition: ToolDefinition<
     'listSkills',
     typeof toolListSkillsArgsSchema,
     typeof toolListSkillsArgsSchema,
-    typeof toolOutputSchema,
+    typeof listSkillsOutputSchema,
     McpOnlyAvailability<'list_skills'>
 > = defineTool({
     name: 'listSkills',
@@ -1401,14 +1317,18 @@ export const listSkillsToolDefinition: ToolDefinition<
         },
     },
     inputSchema: toolListSkillsArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: listSkillsOutputSchema,
 });
+
+const readSkillOutputSchema = buildToolOutputSchema(
+    toolLoadSkillOutputSchemaMcp,
+);
 
 export const readSkillToolDefinition: ToolDefinition<
     'readSkill',
     typeof toolLoadSkillMcpArgsSchema,
     typeof toolLoadSkillMcpArgsSchema,
-    typeof toolOutputSchema,
+    typeof readSkillOutputSchema,
     McpOnlyAvailability<'read_skill'>
 > = defineTool({
     name: 'readSkill',
@@ -1422,14 +1342,18 @@ export const readSkillToolDefinition: ToolDefinition<
         },
     },
     inputSchema: toolLoadSkillMcpArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: readSkillOutputSchema,
 });
+
+const readSkillResourceOutputSchema = buildToolOutputSchema(
+    toolLoadSkillResourceOutputSchema,
+);
 
 export const readSkillResourceToolDefinition: ToolDefinition<
     'readSkillResource',
     typeof toolLoadSkillResourceArgsSchema,
     typeof toolLoadSkillResourceArgsSchema,
-    typeof toolOutputSchema,
+    typeof readSkillResourceOutputSchema,
     McpOnlyAvailability<'read_skill_resource'>
 > = defineTool({
     name: 'readSkillResource',
@@ -1443,7 +1367,7 @@ export const readSkillResourceToolDefinition: ToolDefinition<
         },
     },
     inputSchema: toolLoadSkillResourceArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: readSkillResourceOutputSchema,
 });
 
 export const mcpListProjectsToolDefinition: ToolDefinition<
@@ -1534,11 +1458,15 @@ export const listAgentsToolDefinition: ToolDefinition<
     outputSchema: toolOutputSchema,
 });
 
+const routeAgentOutputSchema = buildToolOutputSchema(
+    routeAgentStructuredOutputSchema,
+);
+
 export const routeAgentToolDefinition: ToolDefinition<
     'routeAgent',
     typeof routeAgentArgsSchema,
     typeof routeAgentArgsSchema,
-    typeof toolOutputSchema,
+    typeof routeAgentOutputSchema,
     McpOnlyAvailability<'route_agent'>
 > = defineTool({
     name: 'routeAgent',
@@ -1553,7 +1481,7 @@ export const routeAgentToolDefinition: ToolDefinition<
         },
     },
     inputSchema: routeAgentArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: routeAgentOutputSchema,
 });
 
 export const setAgentToolDefinition: ToolDefinition<
@@ -1644,11 +1572,15 @@ export const listVerifiedContentToolDefinition: ToolDefinition<
     outputSchema: toolOutputSchema,
 });
 
+const runAiWritebackOutputSchema = buildToolOutputSchema(
+    mcpRunAiWritebackStructuredOutputSchema,
+);
+
 export const runAiWritebackToolDefinition: ToolDefinition<
     'runAiWriteback',
     typeof mcpRunAiWritebackArgsSchema,
     typeof mcpRunAiWritebackArgsSchema,
-    typeof toolOutputSchema,
+    typeof runAiWritebackOutputSchema,
     McpOnlyAvailability<'run_ai_writeback'>
 > = defineTool({
     name: 'runAiWriteback',
@@ -1662,7 +1594,7 @@ export const runAiWritebackToolDefinition: ToolDefinition<
         },
     },
     inputSchema: mcpRunAiWritebackArgsSchema,
-    outputSchema: toolOutputSchema,
+    outputSchema: runAiWritebackOutputSchema,
 });
 
 type AgentToolDefinitionsByName = {

@@ -4,7 +4,7 @@ import { getRunSql } from './runSql';
 type RunSqlTool = ReturnType<typeof getRunSql>;
 type RunSqlOutput = {
     result: string;
-    metadata?: { status: string };
+    metadata?: Record<string, unknown>;
 };
 type MakeToolOptions = {
     autoApproveSql?: boolean;
@@ -22,11 +22,7 @@ const toolOutputToRunSqlOutput = (output: ToolOutput): RunSqlOutput => {
                 item.status === 'error' ? item.error : String(item.result),
             )
             .join('\n'),
-        metadata: {
-            status: items.some((item) => item.status === 'error')
-                ? 'error'
-                : 'success',
-        },
+        metadata: items.find((item) => item.metadata !== undefined)?.metadata,
     };
 };
 
@@ -187,7 +183,7 @@ describe('getRunSql', () => {
     it('rejects nested SQL execution functions before approval', async () => {
         const { tool, dependencies } = makeTool();
 
-        const output = (await tool.execute!(
+        const result = await tool.execute!(
             {
                 sql: "SELECT * FROM query('INSTALL shellfs')",
                 limit: 500,
@@ -196,7 +192,12 @@ describe('getRunSql', () => {
                 messages: [],
                 toolCallId: 'tool-call-1',
             },
-        )) as RunSqlOutput;
+        );
+
+        if (Symbol.asyncIterator in result) {
+            throw new Error('Unexpected streaming result');
+        }
+        const output = toolOutputToRunSqlOutput(result);
 
         expect(output.metadata?.status).toBe('error');
         expect(output.result).toContain('forbidden functions');
