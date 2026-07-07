@@ -14,6 +14,7 @@ type ServiceAccountAbilitiesArgs = {
     // matching nothing. Older legacy-scope handlers that don't reference
     // userUuid keep working unchanged.
     userUuid: string;
+    enabledFeatureFlags?: Set<string>;
 };
 
 const applyServiceAccountStaticAbilities: Record<
@@ -192,11 +193,13 @@ const applyServiceAccountStaticAbilities: Record<
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyServiceAccountStaticAbilities[ServiceAccountScope.ORG_READ]({
             organizationUuid,
             userUuid,
             builder: { can },
+            enabledFeatureFlags,
         });
         can('manage', 'Space', {
             organizationUuid,
@@ -237,11 +240,13 @@ const applyServiceAccountStaticAbilities: Record<
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyServiceAccountStaticAbilities[ServiceAccountScope.ORG_EDIT]({
             organizationUuid,
             userUuid,
             builder: { can },
+            enabledFeatureFlags,
         });
         can('manage', 'PreAggregation', {
             organizationUuid,
@@ -395,58 +400,68 @@ const applyServiceAccountStaticAbilities: Record<
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[OrganizationMemberRole.MEMBER](
             { organizationUuid, userUuid },
             { can },
+            enabledFeatureFlags,
         );
     },
     [ServiceAccountScope.SYSTEM_ADMIN]: ({
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[OrganizationMemberRole.ADMIN](
             { organizationUuid, userUuid },
             { can },
+            enabledFeatureFlags,
         );
     },
     [ServiceAccountScope.SYSTEM_DEVELOPER]: ({
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[
             OrganizationMemberRole.DEVELOPER
-        ]({ organizationUuid, userUuid }, { can });
+        ]({ organizationUuid, userUuid }, { can }, enabledFeatureFlags);
     },
     [ServiceAccountScope.SYSTEM_EDITOR]: ({
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[OrganizationMemberRole.EDITOR](
             { organizationUuid, userUuid },
             { can },
+            enabledFeatureFlags,
         );
     },
     [ServiceAccountScope.SYSTEM_INTERACTIVE_VIEWER]: ({
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[
             OrganizationMemberRole.INTERACTIVE_VIEWER
-        ]({ organizationUuid, userUuid }, { can });
+        ]({ organizationUuid, userUuid }, { can }, enabledFeatureFlags);
     },
     [ServiceAccountScope.SYSTEM_VIEWER]: ({
         organizationUuid,
         userUuid,
         builder: { can },
+        enabledFeatureFlags,
     }) => {
         applyOrganizationMemberStaticAbilities[OrganizationMemberRole.VIEWER](
             { organizationUuid, userUuid },
             { can },
+            enabledFeatureFlags,
         );
     },
 };
@@ -456,6 +471,7 @@ export const applyServiceAccountAbilities = ({
     userUuid,
     builder,
     scopes,
+    enabledFeatureFlags,
 }: ServiceAccountAbilitiesArgs & {
     scopes: ServiceAccountScope[];
 }) => {
@@ -464,6 +480,7 @@ export const applyServiceAccountAbilities = ({
             organizationUuid,
             userUuid,
             builder,
+            enabledFeatureFlags,
         });
     });
 };

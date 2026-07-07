@@ -34,6 +34,7 @@ type UserAbilityBuilderArgs = {
     customRoleScopes?: Record<Role['roleUuid'], RoleWithScopes['scopes']>;
     customRolesEnabled?: boolean;
     isEnterprise?: boolean;
+    enabledFeatureFlags?: Set<string>;
 };
 
 export const JWT_HEADER_NAME = 'lightdash-embed-token';
@@ -50,6 +51,7 @@ export const getUserAbilityBuilder = ({
     customRoleScopes,
     customRolesEnabled,
     isEnterprise,
+    enabledFeatureFlags,
 }: UserAbilityBuilderArgs): UserAbilityBuilderResult => {
     const builder = new AbilityBuilder<MemberAbility>(Ability);
     const invalidScopes: string[] = [];
@@ -87,6 +89,7 @@ export const getUserAbilityBuilder = ({
                 },
                 builder,
                 permissionsConfig,
+                enabledFeatureFlags,
             });
         }
 
@@ -127,6 +130,7 @@ export const getUserAbilityBuilder = ({
                 projectMemberAbilities[projectProfile.role](
                     projectProfile,
                     builder,
+                    enabledFeatureFlags,
                 );
             }
         });

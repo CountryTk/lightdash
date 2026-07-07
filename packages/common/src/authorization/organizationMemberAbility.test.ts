@@ -1,4 +1,5 @@
 import { Ability, AbilityBuilder, subject } from '@casl/ability';
+import { FeatureFlags } from '../types/featureFlags';
 import {
     OrganizationMemberRole,
     type OrganizationMemberProfile,
@@ -29,6 +30,7 @@ const defineAbilityForOrganizationMember = (
             allowedOrgRoles: OrganizationMemberRole[];
         };
     },
+    enabledFeatureFlags?: Set<string>,
 ): MemberAbility => {
     const builder = new AbilityBuilder<MemberAbility>(Ability);
     if (member) {
@@ -42,12 +44,35 @@ const defineAbilityForOrganizationMember = (
                     allowedOrgRoles: Object.values(OrganizationMemberRole),
                 },
             },
+            enabledFeatureFlags,
         });
     }
     return builder.build();
 };
 
 describe('Organization member permissions', () => {
+    describe('content-as-code editor unlock', () => {
+        it('only grants editor writes when strict content-as-code permissions are enabled', () => {
+            const contentAsCode = subject('ContentAsCode', {
+                organizationUuid: ORGANIZATION_EDITOR.organizationUuid,
+            });
+
+            expect(
+                defineAbilityForOrganizationMember(ORGANIZATION_EDITOR).can(
+                    'manage',
+                    contentAsCode,
+                ),
+            ).toEqual(false);
+            expect(
+                defineAbilityForOrganizationMember(
+                    ORGANIZATION_EDITOR,
+                    undefined,
+                    new Set([FeatureFlags.StrictContentAsCodePermissions]),
+                ).can('manage', contentAsCode),
+            ).toEqual(true);
+        });
+    });
+
     describe('Member permissions', () => {
         let ability = defineAbilityForOrganizationMember(ORGANIZATION_VIEWER);
         describe('when user is an organization admin', () => {

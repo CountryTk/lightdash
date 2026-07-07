@@ -1,5 +1,6 @@
 import { Ability } from '@casl/ability';
 import {
+    AnyType,
     ContentType,
     ContentVerificationInfo,
     OrganizationMemberRole,
@@ -82,6 +83,7 @@ const buildService = () =>
         spacePermissionService: {} as unknown as SpacePermissionService,
         contentVerificationModel:
             contentVerificationModel as unknown as ContentVerificationModel,
+        featureFlagModel: {} as AnyType,
     });
 
 const callSync = (

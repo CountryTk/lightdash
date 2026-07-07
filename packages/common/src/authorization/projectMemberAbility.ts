@@ -1,4 +1,5 @@
 import { type AbilityBuilder } from '@casl/ability';
+import { FeatureFlags } from '../types/featureFlags';
 import { type ProjectMemberProfile } from '../types/projectMemberProfile';
 import { type ProjectMemberRole } from '../types/projectMemberRole';
 import { ProjectType } from '../types/projects';
@@ -11,6 +12,7 @@ export const projectMemberAbilities: Record<
     (
         member: Pick<ProjectMemberProfile, 'role' | 'projectUuid' | 'userUuid'>,
         builder: Pick<AbilityBuilder<MemberAbility>, 'can'>,
+        enabledFeatureFlags?: Set<string>,
     ) => void
 > = {
     viewer(member, { can }) {
@@ -207,7 +209,7 @@ export const projectMemberAbilities: Record<
             projectUuid: member.projectUuid,
         });
     },
-    editor(member, { can }) {
+    editor(member, { can }, enabledFeatureFlags) {
         projectMemberAbilities.interactive_viewer(member, { can });
         can('create', 'Space', {
             projectUuid: member.projectUuid,
@@ -240,6 +242,15 @@ export const projectMemberAbilities: Record<
         can('view', 'ContentAsCode', {
             projectUuid: member.projectUuid,
         });
+        if (
+            enabledFeatureFlags?.has(
+                FeatureFlags.StrictContentAsCodePermissions,
+            )
+        ) {
+            can('manage', 'ContentAsCode', {
+                projectUuid: member.projectUuid,
+            });
+        }
     },
     developer(member, { can }) {
         projectMemberAbilities.editor(member, { can });

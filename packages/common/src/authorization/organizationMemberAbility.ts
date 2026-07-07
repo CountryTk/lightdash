@@ -1,4 +1,5 @@
 import { type AbilityBuilder } from '@casl/ability';
+import { FeatureFlags } from '../types/featureFlags';
 import {
     type OrganizationMemberProfile,
     type OrganizationMemberRole,
@@ -25,6 +26,7 @@ export const applyOrganizationMemberStaticAbilities: Record<
     (
         member: OrganizationMemberAbilitiesArgs['member'],
         builder: OrganizationMemberAbilitiesArgs['builder'],
+        enabledFeatureFlags?: Set<string>,
     ) => void
 > = {
     member(member, { can }) {
@@ -249,7 +251,7 @@ export const applyOrganizationMemberStaticAbilities: Record<
             organizationUuid: member.organizationUuid,
         });
     },
-    editor(member, { can }) {
+    editor(member, { can }, enabledFeatureFlags) {
         applyOrganizationMemberStaticAbilities.interactive_viewer(member, {
             can,
         });
@@ -284,6 +286,15 @@ export const applyOrganizationMemberStaticAbilities: Record<
         can('view', 'ContentAsCode', {
             organizationUuid: member.organizationUuid,
         });
+        if (
+            enabledFeatureFlags?.has(
+                FeatureFlags.StrictContentAsCodePermissions,
+            )
+        ) {
+            can('manage', 'ContentAsCode', {
+                organizationUuid: member.organizationUuid,
+            });
+        }
     },
     developer(member, { can }) {
         applyOrganizationMemberStaticAbilities.editor(member, { can });
@@ -494,6 +505,7 @@ export type OrganizationMemberAbilitiesArgs = {
             allowedOrgRoles: OrganizationMemberRole[];
         };
     };
+    enabledFeatureFlags?: Set<string>;
 };
 
 export default function applyOrganizationMemberAbilities({
@@ -501,8 +513,13 @@ export default function applyOrganizationMemberAbilities({
     member,
     builder,
     permissionsConfig,
+    enabledFeatureFlags,
 }: OrganizationMemberAbilitiesArgs) {
-    applyOrganizationMemberStaticAbilities[role](member, builder);
+    applyOrganizationMemberStaticAbilities[role](
+        member,
+        builder,
+        enabledFeatureFlags,
+    );
     applyOrganizationMemberDynamicAbilities({
         role,
         member,

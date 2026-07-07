@@ -1,6 +1,7 @@
 import { Ability, type RawRuleOf } from '@casl/ability';
 import {
     AnyType,
+    FeatureFlags,
     ForbiddenError,
     OrganizationMemberRole,
     PossibleAbilities,
@@ -66,6 +67,7 @@ const buildService = (
                 spaceUuids.map((uuid) => [uuid, accessContext()]),
             ),
     ),
+    strictContentAsCodePermissionsEnabled = true,
 ) =>
     new CoderService({
         lightdashConfig: lightdashConfigMock,
@@ -86,6 +88,12 @@ const buildService = (
             getSpacesAccessContext,
         } as unknown as SpacePermissionService,
         contentVerificationModel: {} as unknown as ContentVerificationModel,
+        featureFlagModel: {
+            get: vi.fn(async () => ({
+                id: FeatureFlags.StrictContentAsCodePermissions,
+                enabled: strictContentAsCodePermissionsEnabled,
+            })),
+        } as AnyType,
     });
 
 const stubSpace = (service: CoderService, uuid: string = SPACE_UUID) =>
@@ -161,6 +169,28 @@ describe('CoderService.upsertSqlChart - permissions', () => {
             ]);
 
             await expect(upsert(service, user)).resolves.not.toThrow();
+        });
+
+        it('still requires CustomSql when strict permissions are disabled', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const savedSqlModel = {
+                find: vi.fn(async () => []),
+                create: vi.fn(async () => ({ savedSqlUuid: 'new-uuid' })),
+            };
+            const service = buildService(savedSqlModel, undefined, false);
+            stubSpace(service);
+            const user = makeUser([
+                { subject: 'ContentAsCode', action: 'manage' },
+                {
+                    subject: 'SavedChart',
+                    action: 'create',
+                    conditions: { projectUuid: PROJECT_UUID },
+                },
+            ]);
+
+            await expect(upsert(service, user)).rejects.toThrow(ForbiddenError);
+            expect(warn).not.toHaveBeenCalled();
+            expect(savedSqlModel.create).not.toHaveBeenCalled();
         });
     });
 

@@ -8,6 +8,7 @@ import {
     CommercialFeatureFlags,
     CreateUserArgs,
     CreateUserWithRole,
+    FeatureFlags,
     ForbiddenError,
     getUserAbilityBuilder,
     getUserAvatarUrl,
@@ -738,6 +739,10 @@ export class UserModel {
                         user.user_id,
                         user.user_uuid,
                         builder,
+                        await this.getEnabledAbilityFeatureFlags({
+                            userUuid: user.user_uuid,
+                            organizationUuid: user.organization_uuid,
+                        }),
                     );
                     builder.rules = collapseAbilityRules(builder.rules);
                     return {
@@ -755,16 +760,24 @@ export class UserModel {
             );
             if (serviceAccount) {
                 const builder = new AbilityBuilder<MemberAbility>(Ability);
+                const enabledAbilityFeatureFlags =
+                    await this.getEnabledAbilityFeatureFlags({
+                        userUuid: user.user_uuid,
+                        organizationUuid:
+                            serviceAccount.organizationUuid ?? undefined,
+                    });
                 applyServiceAccountAbilities({
                     scopes: serviceAccount.scopes,
                     organizationUuid: serviceAccount.organizationUuid,
                     userUuid: user.user_uuid,
                     builder,
+                    enabledFeatureFlags: enabledAbilityFeatureFlags,
                 });
                 await this.applyServiceAccountProjectMemberships(
                     user.user_id,
                     user.user_uuid,
                     builder,
+                    enabledAbilityFeatureFlags,
                 );
                 builder.rules = collapseAbilityRules(builder.rules);
                 return {
@@ -782,13 +795,15 @@ export class UserModel {
             ...projectRoles.map((role) => role.roleUuid),
             ...groupProjectRoles.map((role) => role.roleUuid),
         ].filter((roleUuid): roleUuid is string => Boolean(roleUuid));
-        const [customRoleScopes, customRolesFlag] = await Promise.all([
-            this.customRoleScopes(customRoleUuids),
-            this.featureFlagModel.get({
-                user: lightdashUser,
-                featureFlagId: CommercialFeatureFlags.CustomRoles,
-            }),
-        ]);
+        const [customRoleScopes, customRolesFlag, enabledAbilityFeatureFlags] =
+            await Promise.all([
+                this.customRoleScopes(customRoleUuids),
+                this.featureFlagModel.get({
+                    user: lightdashUser,
+                    featureFlagId: CommercialFeatureFlags.CustomRoles,
+                }),
+                this.getEnabledAbilityFeatureFlags(lightdashUser),
+            ]);
         const { builder: abilityBuilder, invalidScopes } =
             getUserAbilityBuilder({
                 user: lightdashUser,
@@ -802,6 +817,7 @@ export class UserModel {
                     customRolesFlag.enabled,
                 isEnterprise:
                     this.lightdashConfig.license.licenseKey !== undefined,
+                enabledFeatureFlags: enabledAbilityFeatureFlags,
             });
 
         if (invalidScopes.length > 0) {
@@ -820,6 +836,21 @@ export class UserModel {
         };
     }
 
+    private async getEnabledAbilityFeatureFlags(
+        user: Pick<LightdashUser, 'userUuid' | 'organizationUuid'>,
+    ): Promise<Set<string>> {
+        const strictContentAsCodePermissionsFlag =
+            await this.featureFlagModel.get({
+                user,
+                featureFlagId: FeatureFlags.StrictContentAsCodePermissions,
+            });
+        return new Set(
+            strictContentAsCodePermissionsFlag.enabled
+                ? [FeatureFlags.StrictContentAsCodePermissions]
+                : [],
+        );
+    }
+
     /**
      * Apply per-project CASL grants to a service account's ability builder.
      *
@@ -836,6 +867,7 @@ export class UserModel {
         userId: number,
         userUuid: string,
         builder: AbilityBuilder<MemberAbility>,
+        enabledFeatureFlags: Set<string> = new Set(),
     ): Promise<void> {
         type Row = {
             project_uuid: string;
@@ -902,6 +934,7 @@ export class UserModel {
                         role: row.role,
                     },
                     builder,
+                    enabledFeatureFlags,
                 );
             }
         }

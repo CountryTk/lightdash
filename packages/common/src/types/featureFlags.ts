@@ -98,6 +98,11 @@ export enum FeatureFlags {
     EnableDataApps = 'enable-data-apps',
 
     /**
+     * Enable strict content-as-code SQL permission checks and Editor writes.
+     */
+    StrictContentAsCodePermissions = 'strict-content-as-code-permissions',
+
+    /**
      * Enable AI Dashboard Summary feature (generates summaries of dashboard
      * contents using the AI Copilot).
      */

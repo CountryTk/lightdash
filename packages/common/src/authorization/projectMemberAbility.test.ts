@@ -1,4 +1,5 @@
 import { Ability, AbilityBuilder, subject } from '@casl/ability';
+import { FeatureFlags } from '../types/featureFlags';
 import { type ProjectMemberProfile } from '../types/projectMemberProfile';
 import { ProjectType } from '../types/projects';
 import { SpaceMemberRole } from '../types/space';
@@ -18,15 +19,41 @@ const defineAbilityForProjectMember = (
     member:
         | Pick<ProjectMemberProfile, 'role' | 'projectUuid' | 'userUuid'>
         | undefined,
+    enabledFeatureFlags?: Set<string>,
 ): MemberAbility => {
     const builder = new AbilityBuilder<MemberAbility>(Ability);
     if (member) {
-        projectMemberAbilities[member.role](member, builder);
+        projectMemberAbilities[member.role](
+            member,
+            builder,
+            enabledFeatureFlags,
+        );
     }
     return builder.build();
 };
 
 describe('Project member permissions', () => {
+    describe('content-as-code editor unlock', () => {
+        it('only grants editor writes when strict content-as-code permissions are enabled', () => {
+            const contentAsCode = subject('ContentAsCode', {
+                projectUuid: PROJECT_EDITOR.projectUuid,
+            });
+
+            expect(
+                defineAbilityForProjectMember(PROJECT_EDITOR).can(
+                    'manage',
+                    contentAsCode,
+                ),
+            ).toEqual(false);
+            expect(
+                defineAbilityForProjectMember(
+                    PROJECT_EDITOR,
+                    new Set([FeatureFlags.StrictContentAsCodePermissions]),
+                ).can('manage', contentAsCode),
+            ).toEqual(true);
+        });
+    });
+
     describe('Member permissions', () => {
         let ability = defineAbilityForProjectMember(PROJECT_ADMIN);
         describe('when user is an project admin', () => {

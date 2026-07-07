@@ -657,6 +657,7 @@ describe('CoderService', () => {
                 schedulerClient: {} as AnyType,
                 spaceModel: {} as AnyType,
                 spacePermissionService: {} as AnyType,
+                featureFlagModel: {} as AnyType,
             });
 
             const result = await service.convertTileWithSlugsToUuids(

@@ -1,5 +1,6 @@
 import { Ability, AbilityBuilder, subject } from '@casl/ability';
 import { ServiceAccountScope } from '../ee/serviceAccounts/types';
+import { FeatureFlags } from '../types/featureFlags';
 import { ProjectMemberRole } from '../types/projectMemberRole';
 import { projectMemberAbilities } from './projectMemberAbility';
 import { buildAbilityFromScopes } from './scopeAbilityBuilder';
@@ -11,13 +12,17 @@ const SA_USER = 'sa-user-1';
 const PROJ_A = 'proj-a';
 const PROJ_B = 'proj-b';
 
-const buildAbility = (scopes: ServiceAccountScope[]) => {
+const buildAbility = (
+    scopes: ServiceAccountScope[],
+    enabledFeatureFlags?: Set<string>,
+) => {
     const builder = new AbilityBuilder<MemberAbility>(Ability);
     applyServiceAccountAbilities({
         organizationUuid: ORG,
         userUuid: SA_USER,
         builder,
         scopes,
+        enabledFeatureFlags,
     });
     return builder.build();
 };
@@ -99,6 +104,27 @@ describe('ServiceAccountScope.SYSTEM_MEMBER', () => {
         expect(
             ability.can('view', subject('Project', { organizationUuid: ORG })),
         ).toBe(false);
+    });
+});
+
+describe('ServiceAccountScope.SYSTEM_EDITOR', () => {
+    it('only grants content-as-code writes when strict permissions are enabled', () => {
+        const contentAsCode = subject('ContentAsCode', {
+            organizationUuid: ORG,
+        });
+
+        expect(
+            buildAbility([ServiceAccountScope.SYSTEM_EDITOR]).can(
+                'manage',
+                contentAsCode,
+            ),
+        ).toBe(false);
+        expect(
+            buildAbility(
+                [ServiceAccountScope.SYSTEM_EDITOR],
+                new Set([FeatureFlags.StrictContentAsCodePermissions]),
+            ).can('manage', contentAsCode),
+        ).toBe(true);
     });
 });
 

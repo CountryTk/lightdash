@@ -21,6 +21,7 @@ import {
     DashboardTileAsCode,
     DashboardTileTarget,
     DashboardTileTypes,
+    FeatureFlags,
     ForbiddenError,
     friendlyName,
     getContentAsCodePathFromLtreePath,
@@ -57,6 +58,7 @@ import { LightdashAnalytics } from '../../analytics/LightdashAnalytics';
 import { LightdashConfig } from '../../config/parseConfig';
 import { ContentVerificationModel } from '../../models/ContentVerificationModel';
 import { DashboardModel } from '../../models/DashboardModel/DashboardModel';
+import { FeatureFlagModel } from '../../models/FeatureFlagModel/FeatureFlagModel';
 import { ProjectModel } from '../../models/ProjectModel/ProjectModel';
 import { SavedChartModel } from '../../models/SavedChartModel';
 import { SavedSqlModel } from '../../models/SavedSqlModel';
@@ -65,6 +67,10 @@ import { SchedulerClient } from '../../scheduler/SchedulerClient';
 import { BaseService } from '../BaseService';
 import { PromoteService } from '../PromoteService/PromoteService';
 import type { SpacePermissionService } from '../SpaceService/SpacePermissionService';
+import {
+    getChartContentAsCodePermissionChecks,
+    type ContentAsCodeSqlPermissionCheckResult,
+} from './contentAsCodePermissions';
 import { paginateAsCode } from './pagination';
 
 type CoderServiceArguments = {
@@ -79,6 +85,7 @@ type CoderServiceArguments = {
     promoteService: PromoteService;
     spacePermissionService: SpacePermissionService;
     contentVerificationModel: ContentVerificationModel;
+    featureFlagModel: FeatureFlagModel;
 };
 
 type UpsertContentAsCodeOptions = {
@@ -158,6 +165,8 @@ export class CoderService extends BaseService {
 
     contentVerificationModel: ContentVerificationModel;
 
+    featureFlagModel: FeatureFlagModel;
+
     constructor({
         lightdashConfig,
         analytics,
@@ -170,6 +179,7 @@ export class CoderService extends BaseService {
         promoteService,
         spacePermissionService,
         contentVerificationModel,
+        featureFlagModel,
     }: CoderServiceArguments) {
         super();
         this.lightdashConfig = lightdashConfig;
@@ -183,6 +193,64 @@ export class CoderService extends BaseService {
         this.promoteService = promoteService;
         this.spacePermissionService = spacePermissionService;
         this.contentVerificationModel = contentVerificationModel;
+        this.featureFlagModel = featureFlagModel;
+    }
+
+    private async isStrictContentAsCodePermissionsEnabled(user: SessionUser) {
+        const flag = await this.featureFlagModel.get({
+            user,
+            featureFlagId: FeatureFlags.StrictContentAsCodePermissions,
+        });
+        return flag.enabled;
+    }
+
+    private static handleContentAsCodeSqlPermissionChecks({
+        checks,
+        auditedAbility,
+        project,
+        strict,
+        slug,
+    }: {
+        checks: ContentAsCodeSqlPermissionCheckResult[];
+        auditedAbility: ReturnType<CoderService['createAuditedAbility']>;
+        project: Pick<Project, 'projectUuid' | 'organizationUuid'>;
+        strict: boolean;
+        slug: string;
+    }) {
+        const missingChecks = checks.filter(({ check }) => {
+            if (check === 'customSqlDimension') {
+                return auditedAbility.cannot(
+                    'manage',
+                    subject('CustomFields', {
+                        organizationUuid: project.organizationUuid,
+                        projectUuid: project.projectUuid,
+                        metadata: { slug },
+                    }),
+                );
+            }
+            if (check === 'sqlTableCalculation') {
+                return auditedAbility.cannot(
+                    'manage',
+                    subject('CustomSqlTableCalculations', {
+                        organizationUuid: project.organizationUuid,
+                        projectUuid: project.projectUuid,
+                        metadata: { slug },
+                    }),
+                );
+            }
+            return false;
+        });
+
+        if (missingChecks.length === 0) return;
+        if (!strict) {
+            console.warn(
+                `Content-as-code upload for "${slug}" would fail strict permissions: ${missingChecks
+                    .map(({ check }) => check)
+                    .join(', ')}`,
+            );
+            return;
+        }
+        throw new ForbiddenError(missingChecks[0].message);
     }
 
     private static transformSpaces(
@@ -1348,10 +1416,22 @@ export class CoderService extends BaseService {
             );
         }
         const [chart] = existingCharts;
+        const strictContentAsCodePermissionsEnabled =
+            await this.isStrictContentAsCodePermissionsEnabled(user);
 
         // If chart does not exist, we can't use promoteService,
         // since it relies on information that's not available in ChartAsCode, and other uuids
         if (chart === undefined) {
+            CoderService.handleContentAsCodeSqlPermissionChecks({
+                checks: getChartContentAsCodePermissionChecks(
+                    chartWithDefaults,
+                ),
+                auditedAbility,
+                project,
+                strict: strictContentAsCodePermissionsEnabled,
+                slug,
+            });
+
             const { space, created: spaceCreated } =
                 await this.getOrCreateSpace(
                     projectUuid,
@@ -1361,6 +1441,23 @@ export class CoderService extends BaseService {
                     publicSpaceCreate,
                     spaceNames,
                 );
+            const spaceAccessContexts =
+                await this.spacePermissionService.getSpacesAccessContext(
+                    user.userUuid,
+                    [space.uuid],
+                );
+            if (
+                auditedAbility.cannot(
+                    'create',
+                    subject('SavedChart', {
+                        ...spaceAccessContexts[space.uuid],
+                    }),
+                )
+            ) {
+                throw new ForbiddenError(
+                    "You don't have access to create charts in this space",
+                );
+            }
 
             console.info(
                 `Creating chart "${chartWithDefaults.name}" on project ${projectUuid}`,
@@ -1380,6 +1477,18 @@ export class CoderService extends BaseService {
 
                 let dashboardUuid: string = dashboard?.uuid;
                 if (!dashboard) {
+                    if (
+                        auditedAbility.cannot(
+                            'create',
+                            subject('Dashboard', {
+                                ...spaceAccessContexts[space.uuid],
+                            }),
+                        )
+                    ) {
+                        throw new ForbiddenError(
+                            "You don't have access to create dashboards in this space",
+                        );
+                    }
                     // Charts within dashboards need a dashboard first,
                     // so we will create a placeholder dashboard for this
                     // which we can update later
@@ -1401,6 +1510,27 @@ export class CoderService extends BaseService {
                     );
 
                     dashboardUuid = newDashboard.uuid;
+                } else if (dashboard.spaceUuid) {
+                    const dashboardSpaceAccessContexts =
+                        await this.spacePermissionService.getSpacesAccessContext(
+                            user.userUuid,
+                            [dashboard.spaceUuid],
+                        );
+                    if (
+                        auditedAbility.cannot(
+                            'update',
+                            subject('Dashboard', {
+                                ...dashboardSpaceAccessContexts[
+                                    dashboard.spaceUuid
+                                ],
+                                metadata: { dashboardUuid: dashboard.uuid },
+                            }),
+                        )
+                    ) {
+                        throw new ForbiddenError(
+                            "You don't have access to update this dashboard",
+                        );
+                    }
                 }
                 createChart = {
                     ...chartWithDefaults,
@@ -1472,6 +1602,68 @@ export class CoderService extends BaseService {
             undefined,
             spaceNames,
         );
+        const spaceUuidsToCheck =
+            chart.spaceUuid && chart.spaceUuid !== space.uuid
+                ? [space.uuid, chart.spaceUuid]
+                : [space.uuid];
+        const spaceAccessContexts =
+            await this.spacePermissionService.getSpacesAccessContext(
+                user.userUuid,
+                spaceUuidsToCheck,
+            );
+        const lacksSavedChartAccess = spaceUuidsToCheck.some((spaceUuid) =>
+            auditedAbility.cannot(
+                'update',
+                subject('SavedChart', {
+                    ...spaceAccessContexts[spaceUuid],
+                    metadata: { savedChartUuid: chart.uuid },
+                }),
+            ),
+        );
+        if (lacksSavedChartAccess) {
+            throw new ForbiddenError(
+                "You don't have access to update this chart",
+            );
+        }
+        if (chart.dashboardUuid) {
+            const dashboard = await this.dashboardModel.getByIdOrSlug(
+                chart.dashboardUuid,
+            );
+            if (dashboard.spaceUuid) {
+                const dashboardSpaceAccessContexts =
+                    await this.spacePermissionService.getSpacesAccessContext(
+                        user.userUuid,
+                        [dashboard.spaceUuid],
+                    );
+                if (
+                    auditedAbility.cannot(
+                        'update',
+                        subject('Dashboard', {
+                            ...dashboardSpaceAccessContexts[
+                                dashboard.spaceUuid
+                            ],
+                            metadata: { dashboardUuid: dashboard.uuid },
+                        }),
+                    )
+                ) {
+                    throw new ForbiddenError(
+                        "You don't have access to update this dashboard",
+                    );
+                }
+            }
+        }
+
+        const currentChart = await this.savedChartModel.get(chart.uuid);
+        CoderService.handleContentAsCodeSqlPermissionChecks({
+            checks: getChartContentAsCodePermissionChecks(
+                chartWithDefaults,
+                currentChart,
+            ),
+            auditedAbility,
+            project,
+            strict: strictContentAsCodePermissionsEnabled,
+            slug,
+        });
 
         const { promotedChart, upstreamChart } =
             await this.promoteService.getPromoteCharts(
@@ -1956,6 +2148,21 @@ export class CoderService extends BaseService {
                     publicSpaceCreate,
                     spaceNames,
                 );
+            const spaceAccessContexts =
+                await this.spacePermissionService.getSpacesAccessContext(
+                    user.userUuid,
+                    [space.uuid],
+                );
+            if (
+                auditedAbility.cannot(
+                    'create',
+                    subject('Dashboard', spaceAccessContexts[space.uuid]),
+                )
+            ) {
+                throw new ForbiddenError(
+                    "You don't have access to create dashboards in this space",
+                );
+            }
 
             const newDashboard = await this.dashboardModel.create(
                 space.uuid,
@@ -2008,6 +2215,33 @@ export class CoderService extends BaseService {
             `Updating dashboard "${dashboard.name}" on project ${projectUuid}`,
         );
 
+        const { space } = await this.getOrCreateSpace(
+            projectUuid,
+            dashboardWithDefaults.spaceSlug,
+            user,
+            skipSpaceCreate,
+            undefined,
+            spaceNames,
+        );
+        const targetSpaceAccessContexts =
+            await this.spacePermissionService.getSpacesAccessContext(
+                user.userUuid,
+                [space.uuid],
+            );
+        if (
+            auditedAbility.cannot(
+                'update',
+                subject('Dashboard', {
+                    ...targetSpaceAccessContexts[space.uuid],
+                    metadata: { dashboardUuid: dashboard.uuid },
+                }),
+            )
+        ) {
+            throw new ForbiddenError(
+                "You don't have access to update this dashboard",
+            );
+        }
+
         const dashboardWithUuids = {
             ...dashboardWithDefaults,
             tiles: tilesWithUuids,
@@ -2031,17 +2265,6 @@ export class CoderService extends BaseService {
             user.organizationUuid!,
             promotedDashboard,
             upstreamDashboard,
-        );
-
-        // Although, promotionService already upsertSpaces
-        // We want to create a new space based on the slug, not the uuid
-        const { space } = await this.getOrCreateSpace(
-            projectUuid,
-            dashboardWithDefaults.spaceSlug,
-            user,
-            skipSpaceCreate,
-            undefined,
-            spaceNames,
         );
 
         //  we force the new space on the upstreamDashboard
