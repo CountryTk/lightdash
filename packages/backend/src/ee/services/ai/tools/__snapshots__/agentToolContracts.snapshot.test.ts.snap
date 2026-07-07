@@ -235,27 +235,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -489,27 +468,6 @@ Re-call this tool if the user pivots mid-thread to a different data topic and yo
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -889,27 +847,6 @@ Re-call this tool if the user pivots mid-thread to a different data topic and yo
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -1138,27 +1075,6 @@ Re-call this tool if the user pivots mid-thread to a different data topic and yo
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -1410,27 +1326,6 @@ Usage tips:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -1656,27 +1551,6 @@ Output:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -1934,27 +1808,6 @@ Usage tips:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -3795,27 +3648,6 @@ Table calculations perform row-by-row calculations on query results without coll
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -4036,27 +3868,6 @@ Table calculations perform row-by-row calculations on query results without coll
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -4271,27 +4082,6 @@ Table calculations perform row-by-row calculations on query results without coll
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -4535,27 +4325,6 @@ Usage tips:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -4787,27 +4556,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -5012,27 +4760,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -5302,27 +5029,6 @@ Captures learnings from user corrections, clarifications, and guidance to improv
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -5562,27 +5268,6 @@ Usage tips:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -5808,27 +5493,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -6033,27 +5697,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -6300,27 +5943,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -6547,27 +6169,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -6807,27 +6408,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -7088,27 +6668,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -7348,27 +6907,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -7573,27 +7111,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -7820,27 +7337,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -8045,27 +7541,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -8287,27 +7762,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -8523,27 +7977,6 @@ Parameters:
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -8756,27 +8189,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -9002,27 +8414,6 @@ Parameters:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -9362,27 +8753,6 @@ Input modes:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -11210,27 +10580,6 @@ Table calculations perform row-by-row calculations on query results without coll
                 ],
                 "type": "object",
               },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
-                ],
-                "type": "object",
-              },
             ],
           },
           "type": "array",
@@ -11456,27 +10805,6 @@ custom metrics are applied automatically.
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -11740,27 +11068,6 @@ Notes:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },
@@ -12701,27 +12008,6 @@ Usage Tips:
                   "status",
                   "type",
                   "result",
-                ],
-                "type": "object",
-              },
-              {
-                "additionalProperties": false,
-                "properties": {
-                  "error": {
-                    "type": "string",
-                  },
-                  "metadata": {
-                    "additionalProperties": {},
-                    "type": "object",
-                  },
-                  "status": {
-                    "const": "error",
-                    "type": "string",
-                  },
-                },
-                "required": [
-                  "status",
-                  "error",
                 ],
                 "type": "object",
               },

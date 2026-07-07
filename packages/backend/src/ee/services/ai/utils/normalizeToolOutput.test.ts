@@ -50,14 +50,15 @@ describe('normalizeToolOutput', () => {
             normalizeToolOutput([
                 { status: 'success', type: 'string', result: 'first' },
                 {
-                    status: 'error',
-                    error: 'second failed',
-                    metadata: { status: 'error' },
+                    status: 'success',
+                    type: 'string',
+                    result: 'second',
+                    metadata: { status: 'success', rowCount: 2 },
                 },
             ]),
         ).toEqual({
-            result: 'first\nsecond failed',
-            metadata: { status: 'error' },
+            result: 'first\nsecond',
+            metadata: { status: 'success', rowCount: 2 },
         });
     });
 

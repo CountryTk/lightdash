@@ -36,7 +36,7 @@ export type ToolJsonValue = Record<string, unknown>;
 
 export type ToolOutputMetadata = Record<string, unknown>;
 
-export type ToolOutputItem =
+export type ToolOutputSuccessItem =
     | {
           status: 'success';
           type: 'json';
@@ -54,10 +54,18 @@ export type ToolOutputItem =
           type: 'string';
           result: string;
           metadata?: ToolOutputMetadata;
-      }
-    | { status: 'error'; error: string; metadata?: ToolOutputMetadata };
+      };
 
-export type ToolOutput = ToolOutputItem | ToolOutputItem[];
+export type ToolOutputError = {
+    status: 'error';
+    error: string;
+    metadata?: ToolOutputMetadata;
+};
+
+export type ToolOutputItem = ToolOutputSuccessItem | ToolOutputError;
+
+// An error is always a single item; only successes may come as a list.
+export type ToolOutput = ToolOutputItem | ToolOutputSuccessItem[];
 
 export type ToolMeta = Record<string, unknown>;
 

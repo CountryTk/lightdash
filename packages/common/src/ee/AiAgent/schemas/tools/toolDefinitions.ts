@@ -273,30 +273,44 @@ const toolJsonValueSchema: z.ZodType<ToolJsonValue> = z
     .object({})
     .passthrough();
 
+const toolOutputJsonItemSchema = z.object({
+    status: z.literal('success'),
+    type: z.literal('json'),
+    result: toolJsonValueSchema,
+    metadata: toolOutputMetadataSchema,
+});
+
+const toolOutputCsvItemSchema = z.object({
+    status: z.literal('success'),
+    type: z.literal('csv'),
+    result: z.string(),
+    metadata: toolOutputMetadataSchema,
+});
+
+const toolOutputStringItemSchema = z.object({
+    status: z.literal('success'),
+    type: z.literal('string'),
+    result: z.string(),
+    metadata: toolOutputMetadataSchema,
+});
+
+const toolOutputErrorSchema = z.object({
+    status: z.literal('error'),
+    error: z.string(),
+    metadata: toolOutputMetadataSchema,
+});
+
+const toolOutputSuccessItemSchema = z.union([
+    toolOutputJsonItemSchema,
+    toolOutputCsvItemSchema,
+    toolOutputStringItemSchema,
+]);
+
 const toolOutputItemSchema = z.union([
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('json'),
-        result: toolJsonValueSchema,
-        metadata: toolOutputMetadataSchema,
-    }),
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('csv'),
-        result: z.string(),
-        metadata: toolOutputMetadataSchema,
-    }),
-    z.object({
-        status: z.literal('success'),
-        type: z.literal('string'),
-        result: z.string(),
-        metadata: toolOutputMetadataSchema,
-    }),
-    z.object({
-        status: z.literal('error'),
-        error: z.string(),
-        metadata: toolOutputMetadataSchema,
-    }),
+    toolOutputJsonItemSchema,
+    toolOutputCsvItemSchema,
+    toolOutputStringItemSchema,
+    toolOutputErrorSchema,
 ]);
 
 // The envelope stays loose at runtime (json results are passthrough); the
@@ -315,7 +329,7 @@ export function buildToolOutputSchema<
 >(structuredContentSchema?: TStructured) {
     const envelopeSchema: z.ZodType<ToolOutput> = z.union([
         toolOutputItemSchema,
-        z.array(toolOutputItemSchema),
+        z.array(toolOutputSuccessItemSchema),
     ]);
     return Object.assign(envelopeSchema, { structuredContentSchema });
 }

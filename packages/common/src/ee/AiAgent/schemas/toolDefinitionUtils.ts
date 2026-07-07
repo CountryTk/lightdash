@@ -33,10 +33,9 @@ export const toolOutputToText = (output: ToolOutput): string => {
         .join('\n');
 };
 
+// Arrays can only contain success items, so only a single item can be an error.
 export const hasToolOutputError = (output: ToolOutput): boolean =>
-    Array.isArray(output)
-        ? output.some((item) => item.status === 'error')
-        : output.status === 'error';
+    !Array.isArray(output) && output.status === 'error';
 
 export const defaultAgentToModelOutput: AgentToModelOutput<ToolOutput> = ({
     output,

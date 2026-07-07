@@ -1,6 +1,8 @@
 import {
+    hasToolOutputError,
     isAiAgentToolName,
     toolImproveContextArgsSchema,
+    toolOutputSchema,
 } from '@lightdash/common';
 import { captureException } from '@sentry/react';
 import {
@@ -11,7 +13,6 @@ import {
     type UIMessage,
 } from 'ai';
 import { useCallback } from 'react';
-import { z } from 'zod';
 import { lightdashApiStream } from '../../../../api';
 import { getAiAgentApiBase } from '../hooks/aiAgentRouting';
 import {
@@ -72,17 +73,11 @@ type StepProgressChunk = UIMessageChunk & {
     transient?: boolean;
 };
 
-const toolOutputStatusSchema = z.union([
-    z.object({ status: z.literal('success') }).passthrough(),
-    z.object({ status: z.literal('error') }).passthrough(),
-]);
-
+// Same success semantics as the backend's toModelOutput: an error is always a
+// single error item, arrays are success-only.
 const isSuccessfulToolOutput = (output: unknown): boolean => {
-    const items = Array.isArray(output) ? output : [output];
-    return items.some((item) => {
-        const parsedItem = toolOutputStatusSchema.safeParse(item);
-        return parsedItem.success && parsedItem.data.status === 'success';
-    });
+    const parsed = toolOutputSchema.safeParse(output);
+    return parsed.success && !hasToolOutputError(parsed.data);
 };
 
 const getAgentThreadReadableStream = async (
