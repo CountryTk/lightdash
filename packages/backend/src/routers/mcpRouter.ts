@@ -175,14 +175,19 @@ mcpRouter.all(
                 // enabled for this caller. Resolved here because tool
                 // registration in setupHandlers is synchronous (createServer
                 // only awaits to register skill resources afterwards).
-                const aiWritebackEnabled =
-                    await mcpService.isAiWritebackEnabled(req.user!);
-                const grepFieldsEnabled =
-                    await mcpService.isAiGrepFieldsEnabled(req.user!);
+                // These flag lookups are independent, so resolve them together
+                // rather than paying each round trip serially per request.
                 // Content-write tools are only registered when the org-level
                 // setting allows it, so admins can lock down MCP edits.
-                const mcpContentWritesEnabled =
-                    await mcpService.isMcpContentWritesEnabled(req.user!);
+                const [
+                    aiWritebackEnabled,
+                    grepFieldsEnabled,
+                    mcpContentWritesEnabled,
+                ] = await Promise.all([
+                    mcpService.isAiWritebackEnabled(req.user!),
+                    mcpService.isAiGrepFieldsEnabled(req.user!),
+                    mcpService.isMcpContentWritesEnabled(req.user!),
+                ]);
                 const mcpServer = await mcpService.createServer({
                     projectPinned: headerProjectUuid !== undefined,
                     aiWritebackEnabled,
