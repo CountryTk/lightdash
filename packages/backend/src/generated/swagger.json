@@ -14045,7 +14045,7 @@
                     },
                     "imageUrlSource": {
                         "type": "string",
-                        "enum": ["url", "upload", null],
+                        "enum": ["upload", "url", null],
                         "nullable": true
                     },
                     "groupAccess": {
@@ -14675,7 +14675,7 @@
                     },
                     "imageUrlSource": {
                         "type": "string",
-                        "enum": ["url", "upload", null],
+                        "enum": ["upload", "url", null],
                         "nullable": true
                     },
                     "groupAccess": {
@@ -25523,6 +25523,36 @@
             "UpdateAiReviewNotificationSettings": {
                 "$ref": "#/components/schemas/Pick_AiReviewNotificationSettings.enabled-or-slackChannelId_"
             },
+            "AiOrgProviderModelVisibility": {
+                "properties": {
+                    "allowedModels": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": ["enabled"],
+                "type": "object"
+            },
+            "Partial_Record_ByoAiProvider.AiOrgProviderModelVisibility__": {
+                "properties": {
+                    "anthropic": {
+                        "$ref": "#/components/schemas/AiOrgProviderModelVisibility"
+                    },
+                    "openai": {
+                        "$ref": "#/components/schemas/AiOrgProviderModelVisibility"
+                    }
+                },
+                "type": "object",
+                "description": "Make all properties in T optional"
+            },
+            "AiOrgModelVisibility": {
+                "$ref": "#/components/schemas/Partial_Record_ByoAiProvider.AiOrgProviderModelVisibility__"
+            },
             "AiProviderApiKeysSet": {
                 "properties": {
                     "openai": {
@@ -25557,6 +25587,14 @@
                     "providerApiKeysSet": {
                         "$ref": "#/components/schemas/AiProviderApiKeysSet"
                     },
+                    "modelVisibility": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AiOrgModelVisibility"
+                            }
+                        ],
+                        "nullable": true
+                    },
                     "defaultAiAgentModelConfig": {
                         "allOf": [
                             {
@@ -25581,6 +25619,7 @@
                 "required": [
                     "providerApiKeyHints",
                     "providerApiKeysSet",
+                    "modelVisibility",
                     "defaultAiAgentModelConfig",
                     "mcpContentWritesEnabled",
                     "aiAgentReviewsEnabled",
@@ -25591,6 +25630,13 @@
             },
             "ComputedAiOrganizationSettings": {
                 "properties": {
+                    "configurableModelOptions": {
+                        "items": {
+                            "$ref": "#/components/schemas/AiModelOption"
+                        },
+                        "type": "array",
+                        "nullable": true
+                    },
                     "defaultAiAgentModelOptions": {
                         "items": {
                             "$ref": "#/components/schemas/AiModelOption"
@@ -25605,6 +25651,7 @@
                     }
                 },
                 "required": [
+                    "configurableModelOptions",
                     "defaultAiAgentModelOptions",
                     "isTrial",
                     "isCopilotEnabled"
@@ -25669,6 +25716,14 @@
                 "properties": {
                     "providerApiKeys": {
                         "$ref": "#/components/schemas/UpdateAiProviderApiKeys"
+                    },
+                    "modelVisibility": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AiOrgModelVisibility"
+                            }
+                        ],
+                        "nullable": true
                     },
                     "defaultAiAgentModelConfig": {
                         "allOf": [
@@ -43969,7 +44024,7 @@
     },
     "info": {
         "title": "Lightdash API",
-        "version": "0.3333.0",
+        "version": "0.3334.1",
         "description": "Open API documentation for all public Lightdash API endpoints. # Authentication Before you get started, you might need to create a Personal Access Token to authenticate via the API. You can create a token by following this guide: https://docs.lightdash.com/references/personal_tokens\n",
         "license": {
             "name": "MIT"
